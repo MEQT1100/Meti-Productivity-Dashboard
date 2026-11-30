@@ -4679,7 +4679,8 @@ function renderCards(locKey,rows){
     const pcNorm=pc.toUpperCase().replace(/[\s\-_.]/g,'');
     const cardType=pcNorm.startsWith('QTC')?'qtc':pcNorm.startsWith('SL')?'sl':pcNorm.startsWith('SV')?'sv':'device';
     const mapKey=cardType!=='device'?pc+'|'+(em||nm||'—'):pc;
-    if(!map[mapKey])map[mapKey]={pc,em,nm,total:0,queues:{},cardType};
+    if(!map[mapKey])map[mapKey]={pc,em,nm,total:0,lid:0,queues:{},cardType};
+    if(sIdx['Modality']!==undefined&&String(r[sIdx['Modality']]||'')==='Lidar')map[mapKey].lid++;
     map[mapKey].total++;map[mapKey].queues[q]=(map[mapKey].queues[q]||0)+1;
   });
   const sorted=Object.values(map).sort((a,b)=>{
@@ -4693,10 +4694,11 @@ function renderCards(locKey,rows){
   const DC_STEP=(window.innerWidth<=700)?24:60;   // phones: fewer cards at a time keeps the page short + light
   const _dcPaint=(n)=>{ g.innerHTML=sorted.slice(0,n).map((d,i)=>{
     const tags=Object.entries(d.queues).sort((a,b)=>b[1]-a[1]).map(([q,c])=>`<span class="qtag">${esc(q)}: ${c}</span>`).join('');
-    const cardCls=d.cardType==='qtc'?' qtc-card':d.cardType==='sl'?' sl-card':d.cardType==='sv'?' sv-card':'';
+    const _cs=(d.cardType!=='device'&&d.lid&&window.certState)?window.certState(d.em):null;
+    const cardCls=(d.cardType==='qtc'?' qtc-card':d.cardType==='sl'?' sl-card':d.cardType==='sv'?' sv-card':'')+(_cs==='no'?' nocert':'');
     const badgeIcon=d.cardType==='qtc'?'🏷️':d.cardType==='sl'?'🛡️':d.cardType==='sv'?'🧭':'';
     const label=d.cardType==='device'?'C-'+esc(d.pc):esc(d.pc);
-    const badge=d.cardType!=='device'?`<span class="dc-badge">${badgeIcon} ${d.cardType.toUpperCase()}</span>`:'';
+    const badge=(d.cardType!=='device'?`<span class="dc-badge">${badgeIcon} ${d.cardType.toUpperCase()}</span>`:'')+(_cs==='no'?'<span class="dc-cert-no">⛔ Not Certified</span>':_cs==='ok'?'<span class="dc-cert-ok">✔ Certified</span>':'');
     return`<div class="dcard${pcs.has(d.pc)?' sel':''}${cardCls}" style="animation-delay:${Math.min(i*.03,.4)}s" onclick="tgVal('Pc No','${esc(d.pc)}')">
       <div class="dc-top"><span class="dc-pc">${label}${badge}</span><span class="dc-cnt">${d.total}</span></div>
       <div class="dc-meta"><span class="dc-mi">👤</span><span class="dc-mt">${esc(d.nm)||'—'}</span></div>
@@ -6264,6 +6266,87 @@ html body .hdr .user-chip:focus-visible{outline:2px solid #00e5d4;outline-offset
   menu.addEventListener('keydown',function(e){if(e.key==='Escape'){close();chip.focus();}});
   document.addEventListener('click',function(e){if(!e.target.closest('#userMenu,#userChip'))close();});
   window.addEventListener('resize',close);window.addEventListener('scroll',close,{passive:true});
+})();
+</script>
+<style id="cert-css">
+.dcard.nocert{border-color:#ff3b30!important;background:rgba(255,59,48,.16)!important;box-shadow:0 0 0 2px rgba(255,59,48,.6)!important}
+.dcard.nocert::before{background:linear-gradient(90deg,#d92d20,#ff6b5e)!important}
+.dcard.nocert .dc-pc{color:#d92d20!important}
+html[data-theme="dark"] .dcard.nocert .dc-pc{color:#ff8a80!important}
+.dc-cert-no{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#d92d20;color:#fff;font-size:.62rem;font-weight:800;letter-spacing:.2px;vertical-align:middle}
+.dc-cert-ok{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:rgba(22,163,74,.15);color:#15803d;border:1px solid rgba(22,163,74,.4);font-size:.62rem;font-weight:800;vertical-align:middle}
+html[data-theme="dark"] .dc-cert-ok{color:#86efac}
+#certAlert{position:fixed;top:0;left:0;right:0;z-index:100000;background:#d92d20;color:#fff;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 12px;box-shadow:0 6px 24px rgba(0,0,0,.35);font-family:var(--font,system-ui,sans-serif);animation:certPulse 1.4s ease-in-out infinite}
+@keyframes certPulse{0%,100%{background:#d92d20}50%{background:#a31b12}}
+#certAlert .ca-h{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1rem}
+#certAlert .ca-h span.t{flex:1}
+#certAlert button{border:0;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer;background:#fff;color:#a31b12}
+#certAlert .ca-l{margin-top:8px;max-height:34vh;overflow:auto;display:grid;gap:6px}
+#certAlert .ca-r{background:rgba(0,0,0,.22);border-radius:8px;padding:7px 10px;font-size:.82rem;line-height:1.5;cursor:pointer}
+#certAlert .ca-r b{font-size:.92rem}
+</style>
+<script id="cert-lidar">
+(function(){
+  var CERT_GID='1341932698', CK='meeg_cert_lidar_v1', cert=null, dismissedSig='', lastKey='';
+  function key(em){return String(em||'').trim().toLowerCase().split('@')[0].replace(/\s+/g,'');}
+  function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  try{var c=JSON.parse(localStorage.getItem(CK)||'null');if(c&&c.length)cert=new Set(c);}catch(e){}
+  /* 'ok' = certified, 'no' = NOT certified, null = list not loaded yet (nobody is flagged before the list is known) */
+  window.certState=function(em){if(!cert)return null;var k=key(em);if(!k)return 'no';return cert.has(k)?'ok':'no';};
+  function loadCert(){
+    fetch('https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/export?format=csv&gid='+CERT_GID)
+      .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
+      .then(function(txt){
+        var t=parseCSV(txt),set=new Set();
+        t.forEach(function(r){(r||[]).forEach(function(cell){
+          var v=String(cell||'').trim();if(!v)return;
+          if(v.indexOf('@')>0)set.add(key(v));else if(/^me\d{4,}$/i.test(v))set.add(v.toLowerCase());
+        });});
+        if(!set.size)throw new Error('no Yubikeys found in tab');
+        cert=set;lastKey='';
+        try{localStorage.setItem(CK,JSON.stringify(Array.from(set)));}catch(e){}
+        if(typeof showToast==='function')showToast('✅ Certified Lidar Yubikeys loaded: '+set.size);
+        if(typeof renderAllSections==='function'){try{renderAllSections();}catch(e){}}
+        check(true);
+      })
+      .catch(function(e){if(typeof showToast==='function')showToast('⚠️ Could not read Certified Lidar Yubikeys tab ('+e.message+')'+(cert?' — using last saved list':''));});
+  }
+  function offenders(){
+    var out={};
+    if(!cert||typeof rawRows==='undefined'||!rawRows.length||!sIdx)return out;
+    var mi=sIdx['Modality'],pi=sIdx['Pc No'],ei=sIdx['Yubikey Email'],ni=sIdx['Labeler Name'];
+    if(mi===undefined||pi===undefined)return out;
+    for(var i=0;i<rawRows.length;i++){
+      var r=rawRows[i];
+      if(String(r[mi]||'')!=='Lidar')continue;
+      var pc=String(r[pi]||'').trim(),pn=pc.toUpperCase().replace(/[\s\-_.]/g,'');
+      if(!(pn.indexOf('QTC')===0||pn.indexOf('SL')===0||pn.indexOf('SV')===0))continue;   /* QA cards only */
+      var em=ei!==undefined?String(r[ei]||'').trim():'';
+      if(window.certState(em)!=='no')continue;
+      var k=key(em)||('?'+pc),o=out[k];
+      if(!o)o=out[k]={em:em,nm:ni!==undefined?String(r[ni]||'').trim():'',pcs:{},n:0,last:''};
+      o.pcs[pc]=1;o.n++;
+      if(tsIdx>=0&&r[tsIdx])o.last=String(r[tsIdx]);
+    }
+    return out;
+  }
+  function check(force){
+    var k=(typeof rawRows!=='undefined'?rawRows.length:0)+'|'+(cert?cert.size:0);
+    if(!force&&k===lastKey)return;lastKey=k;
+    var off=offenders(),keys=Object.keys(off).sort(),sig=keys.join(',');
+    var el=document.getElementById('certAlert');
+    if(!keys.length){if(el)el.remove();dismissedSig='';document.title=document.title.replace(/^🚨\s*/,'');return;}
+    if(sig===dismissedSig){if(el)el.remove();return;}
+    if(!el){el=document.createElement('div');el.id='certAlert';document.body.appendChild(el);}
+    if(!/^🚨/.test(document.title))document.title='🚨 '+document.title;
+    var rows=keys.map(function(kk){var o=off[kk];
+      return '<div class="ca-r" data-pc="'+esc(Object.keys(o.pcs)[0])+'"><b>'+esc(o.nm||'(no name)')+'</b> · ✉ '+esc(o.em||'(no email)')+' · 🖥 '+esc(Object.keys(o.pcs).join(', '))+' · '+o.n+' row'+(o.n>1?'s':'')+(o.last?' · last: '+esc(o.last):'')+'</div>';}).join('');
+    el.innerHTML='<div class="ca-h"><span>🚨</span><span class="t">NOT CERTIFIED Yubikey submitting on Lidar QA — '+keys.length+' person'+(keys.length>1?'s':'')+'</span><button type="button" id="certAlertX">Dismiss</button></div><div class="ca-l">'+rows+'</div>';
+    el.querySelector('#certAlertX').onclick=function(){dismissedSig=sig;el.remove();};
+    Array.prototype.forEach.call(el.querySelectorAll('.ca-r'),function(d){d.onclick=function(){try{tgVal('Pc No',d.getAttribute('data-pc'));}catch(e){}};});
+  }
+  window.certCheck=check;
+  loadCert();setInterval(loadCert,300000);setInterval(function(){try{check(false);}catch(e){}},8000);
 })();
 </script>
 </body>
