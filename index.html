@@ -4680,7 +4680,7 @@ function renderCards(locKey,rows){
     const cardType=pcNorm.startsWith('QTC')?'qtc':pcNorm.startsWith('SL')?'sl':pcNorm.startsWith('SV')?'sv':'device';
     const mapKey=cardType!=='device'?pc+'|'+(em||nm||'—'):pc;
     if(!map[mapKey])map[mapKey]={pc,em,nm,total:0,lid:0,queues:{},cardType};
-    if(sIdx['Modality']!==undefined&&String(r[sIdx['Modality']]||'')==='Lidar'&&rDate(r)>='2026-10-01')map[mapKey].lid++;   /* certification started in Oct 2026: older days are ignored */
+    if(sIdx['Modality']!==undefined&&sIdx['Pass']!==undefined&&String(r[sIdx['Modality']]||'')==='Lidar'&&String(r[sIdx['Pass']]||'')==='QA'&&rDate(r)>='2026-10-01')map[mapKey].lid++;   /* Lidar + Pass=QA only (FP ignored) */   /* certification started in Oct 2026: older days are ignored */
     map[mapKey].total++;map[mapKey].queues[q]=(map[mapKey].queues[q]||0)+1;
   });
   const sorted=Object.values(map).sort((a,b)=>{
@@ -6315,11 +6315,11 @@ html[data-theme="dark"] .dc-cert-ok{color:#86efac}
     var out={};
     var src=(typeof fcache!=='undefined'&&fcache)?fcache:[];   /* the rows of the day(s) currently selected */
     if(!cert||!src.length||!sIdx)return out;
-    var mi=sIdx['Modality'],pi=sIdx['Pc No'],ei=sIdx['Yubikey Email'],ni=sIdx['Labeler Name'];
-    if(mi===undefined||pi===undefined)return out;
+    var mi=sIdx['Modality'],pi=sIdx['Pc No'],ei=sIdx['Yubikey Email'],ni=sIdx['Labeler Name'],qi=sIdx['Pass'];
+    if(mi===undefined||pi===undefined||qi===undefined)return out;
     for(var i=0;i<src.length;i++){
       var r=src[i];
-      if(String(r[mi]||'')!=='Lidar')continue;
+      if(String(r[mi]||'')!=='Lidar'||String(r[qi]||'')!=='QA')continue;   /* Lidar + Pass=QA only (FP ignored) */
       if(!(rDate(r)>='2026-10-01'))continue;   /* certification started in Oct 2026 */
       var pc=String(r[pi]||'').trim();if(!pc)continue;
       var em=ei!==undefined?String(r[ei]||'').trim():'';
@@ -6342,7 +6342,7 @@ html[data-theme="dark"] .dc-cert-ok{color:#86efac}
     if(!/^🚨/.test(document.title))document.title='🚨 '+document.title;
     var rows=keys.map(function(kk){var o=off[kk];
       return '<div class="ca-r" data-pc="'+esc(Object.keys(o.pcs)[0])+'"><b>'+esc(o.nm||'(no name)')+'</b> · ✉ '+esc(o.em||'(no email)')+' · 🖥 '+esc(Object.keys(o.pcs).join(', '))+' · '+o.n+' row'+(o.n>1?'s':'')+(o.last?' · last: '+esc(o.last):'')+'</div>';}).join('');
-    el.innerHTML='<div class="ca-h"><span>🚨</span><span class="t">NOT CERTIFIED Yubikey submitting on Lidar QA — '+keys.length+' person'+(keys.length>1?'s':'')+'</span><button type="button" id="certAlertX">Dismiss</button></div><div class="ca-l">'+rows+'</div>';
+    el.innerHTML='<div class="ca-h"><span>🚨</span><span class="t">NOT CERTIFIED Yubikey submitting Lidar QA — '+keys.length+' person'+(keys.length>1?'s':'')+'</span><button type="button" id="certAlertX">Dismiss</button></div><div class="ca-l">'+rows+'</div>';
     el.querySelector('#certAlertX').onclick=function(){dismissedSig=sig;el.remove();};
     Array.prototype.forEach.call(el.querySelectorAll('.ca-r'),function(d){d.onclick=function(){try{tgVal('Pc No',d.getAttribute('data-pc'));}catch(e){}};});
   }
