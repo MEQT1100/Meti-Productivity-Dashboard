@@ -4680,7 +4680,7 @@ function renderCards(locKey,rows){
     const cardType=pcNorm.startsWith('QTC')?'qtc':pcNorm.startsWith('SL')?'sl':pcNorm.startsWith('SV')?'sv':'device';
     const mapKey=cardType!=='device'?pc+'|'+(em||nm||'—'):pc;
     if(!map[mapKey])map[mapKey]={pc,em,nm,total:0,lid:0,queues:{},cardType};
-    if(sIdx['Modality']!==undefined&&String(r[sIdx['Modality']]||'')==='Lidar')map[mapKey].lid++;
+    if(sIdx['Modality']!==undefined&&String(r[sIdx['Modality']]||'')==='Lidar'&&rDate(r)>='2026-10-01')map[mapKey].lid++;   /* certification started in Oct 2026: older days are ignored */
     map[mapKey].total++;map[mapKey].queues[q]=(map[mapKey].queues[q]||0)+1;
   });
   const sorted=Object.values(map).sort((a,b)=>{
@@ -4694,7 +4694,7 @@ function renderCards(locKey,rows){
   const DC_STEP=(window.innerWidth<=700)?24:60;   // phones: fewer cards at a time keeps the page short + light
   const _dcPaint=(n)=>{ g.innerHTML=sorted.slice(0,n).map((d,i)=>{
     const tags=Object.entries(d.queues).sort((a,b)=>b[1]-a[1]).map(([q,c])=>`<span class="qtag">${esc(q)}: ${c}</span>`).join('');
-    const _cs=(d.cardType!=='device'&&d.lid&&window.certState)?window.certState(d.em):null;
+    const _cs=(d.lid&&window.certState)?window.certState(d.em):null;
     const cardCls=(d.cardType==='qtc'?' qtc-card':d.cardType==='sl'?' sl-card':d.cardType==='sv'?' sv-card':'')+(_cs==='no'?' nocert':'');
     const badgeIcon=d.cardType==='qtc'?'🏷️':d.cardType==='sl'?'🛡️':d.cardType==='sv'?'🧭':'';
     const label=d.cardType==='device'?'C-'+esc(d.pc):esc(d.pc);
@@ -6313,14 +6313,15 @@ html[data-theme="dark"] .dc-cert-ok{color:#86efac}
   }
   function offenders(){
     var out={};
-    if(!cert||typeof rawRows==='undefined'||!rawRows.length||!sIdx)return out;
+    var src=(typeof fcache!=='undefined'&&fcache)?fcache:[];   /* the rows of the day(s) currently selected */
+    if(!cert||!src.length||!sIdx)return out;
     var mi=sIdx['Modality'],pi=sIdx['Pc No'],ei=sIdx['Yubikey Email'],ni=sIdx['Labeler Name'];
     if(mi===undefined||pi===undefined)return out;
-    for(var i=0;i<rawRows.length;i++){
-      var r=rawRows[i];
+    for(var i=0;i<src.length;i++){
+      var r=src[i];
       if(String(r[mi]||'')!=='Lidar')continue;
-      var pc=String(r[pi]||'').trim(),pn=pc.toUpperCase().replace(/[\s\-_.]/g,'');
-      if(!(pn.indexOf('QTC')===0||pn.indexOf('SL')===0||pn.indexOf('SV')===0))continue;   /* QA cards only */
+      if(!(rDate(r)>='2026-10-01'))continue;   /* certification started in Oct 2026 */
+      var pc=String(r[pi]||'').trim();if(!pc)continue;
       var em=ei!==undefined?String(r[ei]||'').trim():'';
       if(window.certState(em)!=='no')continue;
       var k=key(em)||('?'+pc),o=out[k];
@@ -6331,7 +6332,7 @@ html[data-theme="dark"] .dc-cert-ok{color:#86efac}
     return out;
   }
   function check(force){
-    var k=(typeof rawRows!=='undefined'?rawRows.length:0)+'|'+(cert?cert.size:0);
+    var k=(typeof fcache!=='undefined'?fcache.length:0)+'|'+(cert?cert.size:0)+'|'+(typeof selD!=='undefined'?Array.from(selD).join(','):'');
     if(!force&&k===lastKey)return;lastKey=k;
     var off=offenders(),keys=Object.keys(off).sort(),sig=keys.join(',');
     var el=document.getElementById('certAlert');
