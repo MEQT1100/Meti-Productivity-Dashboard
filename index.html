@@ -6319,7 +6319,10 @@ html[data-theme="dark"] .dc-cert-ok{color:#86efac}
 #certAlert .ca-bt{font:700 .74rem var(--font,system-ui,sans-serif);border-radius:8px;padding:6px 12px;cursor:pointer;border:1px solid var(--border,rgba(120,150,200,.25));background:var(--elevated,rgba(127,127,127,.12));color:var(--text,inherit);text-decoration:none;display:inline-block}
 #certAlert .ca-bt.p{background:var(--blue,#0470ff);border-color:transparent;color:#fff}
 #certAlert .ca-bt.g{background:transparent;border-color:transparent;color:var(--muted,#8b98b3)}
-@media (prefers-reduced-motion:reduce){#certAlert.play,#certAlert.play .ca-item,#certAlert .ca-dot::after{animation:none}}
+#certBtn{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+#certBtn .cb-cnt{background:#e5484d;color:#fff;border-radius:999px;font-size:.62rem;font-weight:800;padding:1px 7px;margin-left:4px;min-width:18px;text-align:center}
+#certBtn.cb-pop{animation:caIn .45s cubic-bezier(.34,1.4,.64,1) both}
+@media (prefers-reduced-motion:reduce){#certBtn.cb-pop,#certAlert.play,#certAlert.play .ca-item,#certAlert .ca-dot::after{animation:none}}
 </style>
 <script id="cert-lidar">
 (function(){
@@ -6409,8 +6412,34 @@ html[data-theme="dark"] .dc-cert-ok{color:#86efac}
       closed=true;render();
     }catch(err){console.warn('[cert] show in table',err);}
   }
+  /* header button: stays in the top bar while there are not-certified submits, so a dismissed card can always be brought back */
+  function reopen(){
+    var el=document.getElementById('certAlert');
+    if(el){closed=!closed;el.classList.toggle('closed',closed);return;}   /* card is on screen: expand / collapse it */
+    dismissedSig='';render();                                              /* card was dismissed: bring it back */
+  }
+  function ensureBtn(){
+    var b=document.getElementById('certBtn');
+    if(b&&document.body.contains(b))return b;
+    var anchor=document.getElementById('reqBell')||document.getElementById('userChip')||document.getElementById('darkBtn');
+    if(!anchor||!anchor.parentNode)return null;
+    b=document.createElement('button');b.type='button';b.id='certBtn';b.className='btn btn-cmp';b.style.display='none';
+    b.title='Not certified Yubikeys — click to show / hide the list';
+    b.innerHTML='🚨 Not certified <span class="cb-cnt">0</span>';
+    b.onclick=reopen;
+    anchor.parentNode.insertBefore(b,anchor);
+    return b;
+  }
+  function updateBtn(n){
+    var b=ensureBtn();if(!b)return;
+    var was=b.style.display==='none';
+    b.style.display=n?'':'none';
+    var c=b.querySelector('.cb-cnt');if(c)c.textContent=n;
+    if(n&&was){b.classList.remove('cb-pop');void b.offsetWidth;b.classList.add('cb-pop');}
+  }
   function render(){
     var list=lastList,el=document.getElementById('certAlert');
+    updateBtn(list.length);
     var ppl={};list.forEach(function(e){ppl[key(e.em)||('?'+e.pc)]=1;});
     var sig=Object.keys(ppl).sort().join(',');
     if(!list.length){if(el)el.remove();dismissedSig='';document.title=document.title.replace(/^🚨\s*/,'');return;}
@@ -6453,7 +6482,7 @@ html[data-theme="dark"] .dc-cert-ok{color:#86efac}
     lastList=collect();render();
   }
   window.certCheck=check;
-  loadCert();setInterval(loadCert,300000);setInterval(function(){try{check(false);}catch(e){}},8000);
+  loadCert();setInterval(loadCert,300000);setInterval(function(){try{check(false);updateBtn(lastList.length);}catch(e){}},8000);
 })();
 </script>
 </body>
