@@ -2454,14 +2454,23 @@ function aliasQtc(v){
   if(!canon)return t;
   return tag?canon+' ('+tag+')':canon;
 }
+/* Relabeling modality — any task whose link contains SellRelabeling or SellRelabelingQA (the QA link also contains "SellRelabeling") */
+let _lnkIdxHdrs=null,_lnkIdx=-1;
+function relabelLinkIdx(){
+  if(_lnkIdxHdrs!==hdrs){_lnkIdxHdrs=hdrs;_lnkIdx=hdrs.findIndex(h=>{h=String(h||'').trim().toLowerCase();return h==='task link'||h==='tasklink'||h==='link';});}
+  return _lnkIdx;
+}
+function isRelabelLink(v){return /sellrelabeling/i.test(String(v==null?'':v));}
+function relabelPass(v){return /sellrelabelingqa/i.test(String(v==null?'':v))?'QA':'FP';}
 function normRow(row){
   const m=sIdx['Modality'],p=sIdx['Pass'];
   if(m!==undefined)row[m]=normMod(row[m]);
+  {const li=relabelLinkIdx();if(m!==undefined&&li>=0&&isRelabelLink(row[li])){row[m]='Relabeling';if(p!==undefined)row[p]=relabelPass(row[li]);}}
   if(p!==undefined)row[p]=normPass(row[p]);
   {const i=sIdx['Qtc Name'];if(i!==undefined)row[i]=aliasQtc(cleanName(row[i]));}{const i=sIdx['Labeler Name'];if(i!==undefined)row[i]=fmtPerson(row[i]);}['Unit','Location'].forEach(k=>{const i=sIdx[k];if(i!==undefined)row[i]=normUnit(row[i]);});
 }
 const MOD_PALETTE=['#0A84FF','#FF9500','#34C759','#AF52DE','#FF2D55','#5AC8FA','#FFCC00','#A2845E'];
-function makeModColor(){const cache={};let n=0;return function(m){if(!cache[m]){const known={'Lane Line':'#6360E6','Lidar':'#22A6BC'};cache[m]=known[m]||MOD_PALETTE[n++%MOD_PALETTE.length];}return cache[m];};}
+function makeModColor(){const cache={};let n=0;return function(m){if(!cache[m]){const known={'Lane Line':'#6360E6','Lidar':'#22A6BC','Relabeling':'#FF9500'};cache[m]=known[m]||MOD_PALETTE[n++%MOD_PALETTE.length];}return cache[m];};}
 
 /* ============ WEB WORKER (CSV parsing off the main thread) ============ */
 let _csvWorker=null,_csvJobs={},_csvJobId=0;
@@ -4542,7 +4551,9 @@ function renderTopCategoryCards(mc,icon,title,rows,nameIdx){
     {mod:'Lane Line',pass:'FP',modLbl:'Lane Line',ic:'🛣️',col:'var(--success)'},
     {mod:'Lane Line',pass:'QA',modLbl:'Lane Line',ic:'🛣️',col:'var(--warning)'},
     {mod:'Lidar',pass:'FP',modLbl:'Lidar',ic:'📡',col:'var(--accent)'},
-    {mod:'Lidar',pass:'QA',modLbl:'Lidar',ic:'📡',col:'#8b5cf6'}
+    {mod:'Lidar',pass:'QA',modLbl:'Lidar',ic:'📡',col:'#8b5cf6'},
+    {mod:'Relabeling',pass:'FP',modLbl:'Relabeling',ic:'🔁',col:'#FF9500'},
+    {mod:'Relabeling',pass:'QA',modLbl:'Relabeling',ic:'🔁',col:'#E8590C'}
   ];
   const catMaps=CATS.map(c=>({...c,map:{}}));
   rows.forEach(r=>{
@@ -4603,8 +4614,8 @@ function renderLocSection(wrap,locName,rows){
   const labIdx=hdrs.findIndex(h=>h.toLowerCase()==='labeler name');
   const qtcMap={},labMap={},qtcDetailMap={},labDetailMap={};
   rows.forEach(r=>{const mv=mIdx>=0?String(r[mIdx]||'').trim():'';const pv=passIdx>=0?String(r[passIdx]||'').trim():'';if(qtcIdx>=0){const qtc=String(r[qtcIdx]||'').trim();if(qtc){qtcMap[qtc]=(qtcMap[qtc]||0)+1;if(mv&&pv){if(!qtcDetailMap[qtc])qtcDetailMap[qtc]={};if(!qtcDetailMap[qtc][mv])qtcDetailMap[qtc][mv]={};qtcDetailMap[qtc][mv][pv]=(qtcDetailMap[qtc][mv][pv]||0)+1;}}}if(labIdx>=0){const lab=String(r[labIdx]||'').trim();if(lab){labMap[lab]=(labMap[lab]||0)+1;if(mv&&pv){if(!labDetailMap[lab])labDetailMap[lab]={};if(!labDetailMap[lab][mv])labDetailMap[lab][mv]={};labDetailMap[lab][mv][pv]=(labDetailMap[lab][mv][pv]||0)+1;}}}});
-  const FIXED_FILTERS=[{label:'All',mod:'All',pass:'All'},{label:'Lane Line — FP',mod:'Lane Line',pass:'FP'},{label:'Lane Line — QA',mod:'Lane Line',pass:'QA'},{label:'Lidar — FP',mod:'Lidar',pass:'FP'},{label:'Lidar — QA',mod:'Lidar',pass:'QA'}];
-  const FILTER_COLORS={'Lane Line':'#6360E6','Lidar':'#22A6BC','All':'var(--info)'};
+  const FIXED_FILTERS=[{label:'All',mod:'All',pass:'All'},{label:'Lane Line — FP',mod:'Lane Line',pass:'FP'},{label:'Lane Line — QA',mod:'Lane Line',pass:'QA'},{label:'Lidar — FP',mod:'Lidar',pass:'FP'},{label:'Lidar — QA',mod:'Lidar',pass:'QA'},{label:'Relabeling — FP',mod:'Relabeling',pass:'FP'},{label:'Relabeling — QA',mod:'Relabeling',pass:'QA'}];
+  const FILTER_COLORS={'Lane Line':'#6360E6','Lidar':'#22A6BC','Relabeling':'#FF9500','All':'var(--info)'};
   function mkPersonTable(icon,title,nameLabel,dataMap,detailMap,tableId,kind){
     const sorted=Object.entries(dataMap).sort((a,b)=>b[1]-a[1]);if(!sorted.length)return null;
     const sec=document.createElement('div');sec.className='sec';
@@ -5038,7 +5049,7 @@ async function shotTopPerf(kind,btn,ctxId){
   const mIdx=hdrs.findIndex(h=>h.toLowerCase()==='modality');
   const pIdx=hdrs.findIndex(h=>h.toLowerCase()==='pass');
   if(nameIdx<0||mIdx<0||pIdx<0){showToast('⚠️ Missing columns for this screenshot');return;}
-  const CATS=[{mod:'Lidar',pass:'FP',ic:'📡',col:'#22A6BC'},{mod:'Lidar',pass:'QA',ic:'📡',col:'#0A84FF'},{mod:'Lane Line',pass:'FP',ic:'🛣️',col:'#6360E6'},{mod:'Lane Line',pass:'QA',ic:'🛣️',col:'#FF9500'}];
+  const CATS=[{mod:'Lidar',pass:'FP',ic:'📡',col:'#22A6BC'},{mod:'Lidar',pass:'QA',ic:'📡',col:'#0A84FF'},{mod:'Lane Line',pass:'FP',ic:'🛣️',col:'#6360E6'},{mod:'Lane Line',pass:'QA',ic:'🛣️',col:'#FF9500'},{mod:'Relabeling',pass:'FP',ic:'🔁',col:'#AF52DE'},{mod:'Relabeling',pass:'QA',ic:'🔁',col:'#E8590C'}];
   const maps=CATS.map(()=>({}));
   srcRows.forEach(r=>{
     const n=String(r[nameIdx]||'').trim(),m=String(r[mIdx]||'').trim(),pv=String(r[pIdx]||'').trim();
@@ -5062,7 +5073,7 @@ async function shotTopPerf(kind,btn,ctxId){
     }).join('');
     const wk=selWeeks.size===1?[...selWeeks][0]:(selD.size===1?[...selD][0]:'');
     stage=document.createElement('div');stage.className='shot-stage';stage.style.background=bg;stage.style.width='980px';
-    stage.innerHTML=`<div class="shot-head"><div class="shot-title">${isQ?'🏷️ Top QTC':'👤 Top Labelers'}${locLbl?' — 📍 '+esc(locLbl):''} — Lidar &amp; Lane Line · FP / QA</div><div class="shot-sub">${esc(wk)}${wk?' · ':''}${esc(new Date().toLocaleString())} · Top ${LIMIT} per category</div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">${cards}</div>`;
+    stage.innerHTML=`<div class="shot-head"><div class="shot-title">${isQ?'🏷️ Top QTC':'👤 Top Labelers'}${locLbl?' — 📍 '+esc(locLbl):''} — Lidar, Lane Line &amp; Relabeling · FP / QA</div><div class="shot-sub">${esc(wk)}${wk?' · ':''}${esc(new Date().toLocaleString())} · Top ${LIMIT} per category</div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">${cards}</div>`;
     document.body.appendChild(stage);
     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
     const scale=Math.min(4,Math.max(2.5,(window.devicePixelRatio||1)*2));
