@@ -2454,18 +2454,17 @@ function aliasQtc(v){
   if(!canon)return t;
   return tag?canon+' ('+tag+')':canon;
 }
-/* Relabeling modality — any task whose link contains SellRelabeling or SellRelabelingQA (the QA link also contains "SellRelabeling") */
-let _lnkIdxHdrs=null,_lnkIdx=-1;
-function relabelLinkIdx(){
-  if(_lnkIdxHdrs!==hdrs){_lnkIdxHdrs=hdrs;_lnkIdx=hdrs.findIndex(h=>{h=String(h||'').trim().toLowerCase();return h==='task link'||h==='tasklink'||h==='link';});}
-  return _lnkIdx;
+/* Relabeling modality — when the Stage column says "Relabeling Stage" (or any Stage containing "Relabeling"), the task counts as Relabeling; FP / QA still comes from the Pass column */
+let _stgIdxHdrs=null,_stgIdx=-1;
+function relabelStageIdx(){
+  if(_stgIdxHdrs!==hdrs){_stgIdxHdrs=hdrs;_stgIdx=hdrs.findIndex(h=>String(h||'').trim().toLowerCase()==='stage');}
+  return _stgIdx;
 }
-function isRelabelLink(v){return /sellrelabeling/i.test(String(v==null?'':v));}
-function relabelPass(v){return /sellrelabelingqa/i.test(String(v==null?'':v))?'QA':'FP';}
+function isRelabelStage(v){return _nk(v).indexOf('relabeling')>=0;}
 function normRow(row){
   const m=sIdx['Modality'],p=sIdx['Pass'];
   if(m!==undefined)row[m]=normMod(row[m]);
-  {const li=relabelLinkIdx();if(m!==undefined&&li>=0&&isRelabelLink(row[li])){row[m]='Relabeling';if(p!==undefined)row[p]=relabelPass(row[li]);}}
+  {const si=relabelStageIdx();if(m!==undefined&&si>=0&&isRelabelStage(row[si]))row[m]='Relabeling';}
   if(p!==undefined)row[p]=normPass(row[p]);
   {const i=sIdx['Qtc Name'];if(i!==undefined)row[i]=aliasQtc(cleanName(row[i]));}{const i=sIdx['Labeler Name'];if(i!==undefined)row[i]=fmtPerson(row[i]);}['Unit','Location'].forEach(k=>{const i=sIdx[k];if(i!==undefined)row[i]=normUnit(row[i]);});
 }
