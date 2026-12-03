@@ -5612,7 +5612,8 @@ function fmtDT(v){
 }
 function isTsHdr(h){h=String(h||'').trim().toLowerCase();return h==='timestamp'||h==='created at'||h==='date'||h==='time';}
 /* Task type = Modality column (same value Task Detail shows). Stage is only a fallback when Modality is empty/unknown. */
-function anTypeOf(mod,stg){const m=normMod(mod);if(m==='Lidar'||m==='Lane Line')return m;return /lidar/i.test(String(stg||''))?'Lidar':'Lane Line';}
+function anTypeOf(mod,stg){const m=normMod(mod);if(m==='Relabeling'||/relabel/i.test(String(stg||'').replace(/[\s-]/g,'')))return 'Relabeling';if(m==='Lidar'||m==='Lane Line')return m;return /lidar/i.test(String(stg||''))?'Lidar':'Lane Line';}
+function anQueue(t){const i=anCol('Queue Name');return i>=0&&t&&t.r?String(t.r[i]||'').trim():'';}
 function anCol(n){return hdrs.findIndex(h=>h.toLowerCase()===n.toLowerCase());}
 function anYmd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 /* ---- anTasks: built ONCE per data load (cached) instead of on every render. Single pass, no 28k-row temp arrays,
@@ -5713,7 +5714,7 @@ function anRowRefresh(id){   // re-draw just this row (fast — no full re-rende
 }
 function anRow(t){
   const l=anLog[t.id]||{},v=anCur(t.id),lock=anLocked(t.id),dirty=anIsDirty(t.id),need=anNeedIssue(v),issOn=anIssueOn(v);
-  return `<div class="an-row${dirty?' an-dirty':''}" data-id="${esc(t.id)}"><label class="an-sel" title="Select to copy several tasks"><input type="checkbox" class="sel-cb" data-k="an" ${(SEL.kind==='an'&&SEL.map.has(t.id))?'checked ':''}onchange="selToggle('an','${jq(t.id)}',this.checked)"></label><div class="an-c1">${anLnk(t)}<small>${t.ts}</small></div><div class="an-c2"><span${anRepOf('lab',t.lab)?' class="an-bad"':''}><i>Labeler</i>${esc(t.lab)}${anRepBadge('lab',t.lab)}</span><span${anRepOf('qc',t.qc)?' class="an-bad"':''}><i>QTC</i>${esc(t.qc)}${anRepBadge('qc',t.qc)}</span></div><div class="an-c3">${esc(t.type)} · ${esc(t.pass)}<small>🧩 ${t.obj==null?'—':t.obj.toLocaleString()} objects</small>${l.analyst?`<span class="an-by${anNorm(l.analyst)===anNorm(anMyName())?' me':''}" title="Analyzed by ${esc(l.analyst)}">✔ ${esc(l.analyst)}</span>`:'<small>Not analyzed</small>'}</div><div class="an-rt"><i>Labeler rating</i>${anRateBtns(t.id,'L',v.lr,lock)}</div><div class="an-rt"><i>QTC rating</i>${anRateBtns(t.id,'Q',v.qr,lock)}</div><div class="an-act${issOn?'':' an-noiss'}"><textarea rows="1" class="an-iss${need?' an-need':''}"${issOn?'':' style="display:none"'} data-id="${esc(t.id)}" placeholder="${need?'Required — write the problem…':'Write the problem… (Enter to save)'}"${lock?' disabled':''} oninput="anTyping('${jq(t.id)}',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();anCommit('${jq(t.id)}')}">${esc(v.issue||'')}</textarea>${anBtnHtml(t.id)}<button class="an-copy" type="button" title="Copy link, names, ratings and the problem (without the analyst name)" onclick="anCopy('${jq(t.id)}',this)">📋 Copy</button></div></div>`;
+  return `<div class="an-row${dirty?' an-dirty':''}" data-id="${esc(t.id)}"><label class="an-sel" title="Select to copy several tasks"><input type="checkbox" class="sel-cb" data-k="an" ${(SEL.kind==='an'&&SEL.map.has(t.id))?'checked ':''}onchange="selToggle('an','${jq(t.id)}',this.checked)"></label><div class="an-c1">${anLnk(t)}<small>${t.ts}</small>${anQueue(t)?`<small class="an-q" title="Queue name" style="display:block;word-break:break-all;opacity:.85">📋 ${esc(anQueue(t))}</small>`:''}</div><div class="an-c2"><span${anRepOf('lab',t.lab)?' class="an-bad"':''}><i>Labeler</i>${esc(t.lab)}${anRepBadge('lab',t.lab)}</span><span${anRepOf('qc',t.qc)?' class="an-bad"':''}><i>QTC</i>${esc(t.qc)}${anRepBadge('qc',t.qc)}</span></div><div class="an-c3">${esc(t.type)} · ${esc(t.pass)}<small>🧩 ${t.obj==null?'—':t.obj.toLocaleString()} objects</small>${l.analyst?`<span class="an-by${anNorm(l.analyst)===anNorm(anMyName())?' me':''}" title="Analyzed by ${esc(l.analyst)}">✔ ${esc(l.analyst)}</span>`:'<small>Not analyzed</small>'}</div><div class="an-rt"><i>Labeler rating</i>${anRateBtns(t.id,'L',v.lr,lock)}</div><div class="an-rt"><i>QTC rating</i>${anRateBtns(t.id,'Q',v.qr,lock)}</div><div class="an-act${issOn?'':' an-noiss'}"><textarea rows="1" class="an-iss${need?' an-need':''}"${issOn?'':' style="display:none"'} data-id="${esc(t.id)}" placeholder="${need?'Required — write the problem…':'Write the problem… (Enter to save)'}"${lock?' disabled':''} oninput="anTyping('${jq(t.id)}',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();anCommit('${jq(t.id)}')}">${esc(v.issue||'')}</textarea>${anBtnHtml(t.id)}<button class="an-copy" type="button" title="Copy link, names, ratings and the problem (without the analyst name)" onclick="anCopy('${jq(t.id)}',this)">📋 Copy</button></div></div>`;
 }
 function anTyping(id,val){anDraftSet(id,{issue:val});anMark(id);}
 /* auto-grow the Issue box so a long problem is fully visible */
@@ -5926,7 +5927,7 @@ function anCopyText(id){
   const v=anCur(id),L=['Task: '+t.id];
   if(t.ts)L.push('Time: '+t.ts);
   {const sh=t.shiftRaw||({M:'Morning',N:'Night',ON:'Overnight'}[t.shift]||'');if(sh)L.push('Shift: '+sh);}
-  if(t.type)L.push('Type: '+t.type);
+  if(t.type)L.push('Type: '+t.type);if(anQueue(t))L.push('Queue: '+anQueue(t));
   if(t.pass)L.push('Pass: '+t.pass);
   {const ol=objLine(t.obj);if(ol)L.push(ol);}
   if(t.link)L.push('Link: '+t.link);
@@ -6082,7 +6083,7 @@ function renderAnalysis(mc){
   }else if(anView==='ratings'){
     const rated=tasks.filter(t=>anLog[t.id]&&(anLog[t.id].lr||anLog[t.id].qr));meta=rated.length+' rated tasks';
     body=anDateBar()+`<div class="an-note" style="padding:0 16px 6px">📅 Rates are counted by <b>Analysis Date</b> (the day the task was rated)</div><div class="an-bar"><label>Group by</label><button class="preset${anGroup==='QC'?' on':''}" onclick="anGroup='QC';anSetView('ratings')">QTC</button><button class="preset${anGroup==='Labeler'?' on':''}" onclick="anGroup='Labeler';anSetView('ratings')">Labeler</button><label>Shift</label>${['','M','N','ON'].map(v=>`<button class="preset${anF.shift===v?' on':''}" onclick="anSet('shift','${v}')">${v||'All'}</button>`).join('')}<button class="btn" onclick="anShot(this)">📸 Screenshot</button></div>`;
-    body+='<div id="anRatingsBox">'+anLegend();['Lidar','Lane Line'].forEach(type=>{const rows=rated.filter(t=>t.type===type),g={};
+    body+='<div id="anRatingsBox">'+anLegend();['Lidar','Lane Line','Relabeling'].forEach(type=>{const rows=rated.filter(t=>t.type===type),g={};
       rows.forEach(t=>{const nm=anGroup==='QC'?t.qc:t.lab,rt=anGroup==='QC'?anLog[t.id].qr:anLog[t.id].lr;if(!rt)return;(g[nm]=g[nm]||{})[rt]=(g[nm][rt]||0)+1;});
       const allc={};RATES.forEach(k=>{allc[k]=Object.values(g).reduce((s,c)=>s+(c[k]||0),0);});const prior=anScore(allc);
       const nOf=c=>RATES.reduce((s,k)=>s+(c[k]||0),0);
@@ -6100,14 +6101,14 @@ function renderAnalysis(mc){
       if(t?!okIds.has(id):tf)return;
       const d=String(extractDate(l.ts)||extractDate(l.date)||(t&&t.day)||'').trim();   // first-save day (column A) wins: re-saving/editing an old task must not move it to today
       if(anF.from&&d<anF.from)return;if(anF.to&&d>anF.to)return;
-      const a=l.analyst||'—';per[a]=per[a]||{Lidar:0,'Lane Line':0,issues:0,total:0};
+      const a=l.analyst||'—';per[a]=per[a]||{Lidar:0,'Lane Line':0,Relabeling:0,issues:0,total:0};
       if(t)per[a][t.type]++;else orphan++;
       per[a].total++;doneN++;if(l.issue)per[a].issues++;
       (days[d]=days[d]||{})[a]=(days[d][a]||0)+1;});
     meta=doneN+' analyzed';
     const an=Object.keys(per).sort();
-    body=anDateBar()+`<div class="sec" style="margin:0 0 12px"><div class="sec-hd"><div class="sec-t">👥 Total per analyst</div></div><div class="tbl-w"><table class="an-t"><tr><th>Analyst</th><th class="c">Lidar</th><th class="c">Lane Line</th><th class="c">Issues</th><th class="c">Total</th></tr>`+
-      an.map(a=>`<tr><td>${esc(a)}</td><td class="c">${per[a].Lidar}</td><td class="c">${per[a]['Lane Line']}</td><td class="c">${per[a].issues}</td><td class="c"><b>${per[a].total}</b></td></tr>`).join('')+
+    body=anDateBar()+`<div class="sec" style="margin:0 0 12px"><div class="sec-hd"><div class="sec-t">👥 Total per analyst</div></div><div class="tbl-w"><table class="an-t"><tr><th>Analyst</th><th class="c">Lidar</th><th class="c">Lane Line</th><th class="c">Relabeling</th><th class="c">Issues</th><th class="c">Total</th></tr>`+
+      an.map(a=>`<tr><td>${esc(a)}</td><td class="c">${per[a].Lidar}</td><td class="c">${per[a]['Lane Line']}</td><td class="c">${per[a].Relabeling}</td><td class="c">${per[a].issues}</td><td class="c"><b>${per[a].total}</b></td></tr>`).join('')+
       `</table></div>${orphan?`<div class="an-note">${orphan} analyzed task${orphan>1?'s are':' is'} not in the loaded dashboard data (counted in Total, type unknown)</div>`:''}</div><div class="sec"><div class="sec-hd"><div class="sec-t">📅 Per day</div></div><div class="tbl-w"><table class="an-t"><tr><th>Date</th>${an.map(a=>`<th class="c">${esc(a)}</th>`).join('')}<th class="c">Total</th></tr>`+
       Object.keys(days).sort().reverse().map(d=>`<tr><td>${d}</td>${an.map(a=>`<td class="c">${days[d][a]||0}</td>`).join('')}<td class="c"><b>${Object.values(days[d]).reduce((s,x)=>s+x,0)}</b></td></tr>`).join('')+'</table></div></div>';
   }else{
