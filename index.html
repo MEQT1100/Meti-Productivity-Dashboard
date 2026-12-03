@@ -6111,7 +6111,7 @@ function renderAnalysis(mc){
   }else if(anView==='ratings'){
     const rated=tasks.filter(t=>anLog[t.id]&&(anLog[t.id].lr||anLog[t.id].qr));meta=rated.length+' rated tasks';
     body=anDateBar()+`<div class="an-note" style="padding:0 16px 6px">📅 Rates are counted by <b>Analysis Date</b> (the day the task was rated)</div><div class="an-bar"><label>Group by</label><button class="preset${anGroup==='QC'?' on':''}" onclick="anGroup='QC';anSetView('ratings')">QTC</button><button class="preset${anGroup==='Labeler'?' on':''}" onclick="anGroup='Labeler';anSetView('ratings')">Labeler</button><label>Shift</label>${['','M','N','ON'].map(v=>`<button class="preset${anF.shift===v?' on':''}" onclick="anSet('shift','${v}')">${v||'All'}</button>`).join('')}<button class="btn" onclick="anShot(this)">📸 Screenshot</button></div>`;
-    body+='<div id="anRatingsBox">'+anLegend();['Lidar','Lane Line','Relabeling'].forEach(type=>{const rows=rated.filter(t=>t.type===type),g={};
+    body+='<div id="anRatingsBox">'+anLegend();['Lidar','Lane Line'].forEach(type=>{const rows=rated.filter(t=>t.type===type||(type==='Lidar'&&t.type==='Relabeling')),g={};
       rows.forEach(t=>{const nm=anGroup==='QC'?t.qc:t.lab,rt=anGroup==='QC'?anLog[t.id].qr:anLog[t.id].lr;if(!rt)return;(g[nm]=g[nm]||{})[rt]=(g[nm][rt]||0)+1;});
       const allc={};RATES.forEach(k=>{allc[k]=Object.values(g).reduce((s,c)=>s+(c[k]||0),0);});const prior=anScore(allc);
       const nOf=c=>RATES.reduce((s,k)=>s+(c[k]||0),0);
