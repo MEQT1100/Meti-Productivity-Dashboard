@@ -4779,10 +4779,10 @@ function rdCopyText(r){
   let lr='',qr='',issue='';
   try{if(id&&typeof anAllowed==='function'&&anAllowed()&&typeof anCur==='function'&&typeof anLog!=='undefined'&&(anLog[id]||(typeof anDraft!=='undefined'&&anDraft[id]))){const v=anCur(id);lr=v.lr||'';qr=v.qr||'';issue=String(v.issue||'').trim();}}catch(e){}
   const L=[];
-  if(id)L.push('Task: '+id);
+  if(id)L.push('Task ID: '+id);
   if(ts)L.push('Time: '+ts);
   {const sh=g('shift');if(sh)L.push('Shift: '+sh);}
-  {const stg=g('stage'),md=g('modality'),ps=g('pass');if(stg||md)L.push('Type: '+anTypeOf(md,stg));if(ps)L.push('Pass: '+ps);}
+  {const stg=g('stage'),md=g('modality'),ps=g('pass');if(stg||md)L.push('Type: '+anTypeOf(md,stg));{const qn=g('queue name','queue');if(qn)L.push('Queue: '+qn);}if(ps)L.push('Pass: '+ps);}
   {const ol=objLine(g('object count'));if(ol)L.push(ol);}
   if(link)L.push('Link: '+link);
   if(lab)L.push('Labeler: '+lab+(lr?' — '+lr:''));
@@ -5924,7 +5924,7 @@ setTimeout(()=>{if(Object.keys(anPending).length)anFlush();},5000);   // anythin
 /* copy one row for WhatsApp etc.: link + names + ratings + problem — NOT the analyst's name */
 function anCopyText(id){
   const t=anById(id);if(!t)return '';
-  const v=anCur(id),L=['Task: '+t.id];
+  const v=anCur(id),L=['Task ID: '+t.id];
   if(t.ts)L.push('Time: '+t.ts);
   {const sh=t.shiftRaw||({M:'Morning',N:'Night',ON:'Overnight'}[t.shift]||'');if(sh)L.push('Shift: '+sh);}
   if(t.type)L.push('Type: '+t.type);if(anQueue(t))L.push('Queue: '+anQueue(t));
