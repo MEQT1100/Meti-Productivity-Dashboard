@@ -6551,5 +6551,37 @@ html[data-theme="dark"] .dc-cert-ok{color:#86efac}
   loadCert();setInterval(loadCert,300000);setInterval(function(){try{check(false);updateBtn(lastList.length);}catch(e){}},8000);
 })();
 </script>
+<style id="refresh-soft">
+/* Detail polish on top of the original look (glass, gradients, rounded cards stay). Delete this block to go back. */
+html[data-theme] body{-webkit-font-smoothing:antialiased}
+html[data-theme] body :is(td,th,.sv,.anim-num,.lo-card,.meta-blk strong,.tab-cnt){font-variant-numeric:tabular-nums}
+
+/* 1. one left edge: greeting, shifts, filters, tabs and cards all line up */
+html[data-theme] body :is(.greet,.shift-banner,.pills-row){padding-left:0!important;padding-right:0!important}
+
+/* 2. text that was too small to read comfortably (8-10px) */
+html[data-theme] body .meta-blk span{font-size:.62rem!important}
+html[data-theme] body .meta-blk strong{font-size:.72rem!important}
+html[data-theme] body .bdg{font-size:.68rem!important}
+html[data-theme] body .opt-shift-btn{font-size:.76rem!important;padding:6px 13px!important}
+html[data-theme] body .loc-tab{font-size:.8rem!important}
+html[data-theme] body .loc-tab .tab-cnt{font-size:.68rem!important}
+html[data-theme] body .sec-m{font-size:.74rem!important}
+html[data-theme] body .fstrip :is(button,select,.fs-lbl,span){font-size:.72rem}
+html[data-theme] body .pills-row .pill{font-size:.74rem!important}
+html[data-theme] body .btn{font-size:.72rem!important}
+
+/* 3. numbers lead, labels support */
+html[data-theme] body .loc-stat .sv{letter-spacing:-.03em!important}
+html[data-theme] body .loc-stat .sl{font-size:.8rem!important;font-weight:500!important;color:var(--muted)!important;text-transform:none!important;letter-spacing:0!important}
+html[data-theme] body .sec-t{letter-spacing:-.01em}
+html[data-theme] body .loc-hdr-name{letter-spacing:-.02em!important}
+
+/* 4. dark mode: secondary text was too dim */
+html[data-theme="dark"]{--muted:rgba(235,235,245,.7);--text-soft:rgba(235,235,245,.86)}
+
+/* 5. keyboard focus is visible */
+html[data-theme] body :is(button,a,input,select,[tabindex]):focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px}
+</style>
 </body>
 </html>
