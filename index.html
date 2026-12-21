@@ -5486,23 +5486,28 @@ textarea.an-iss{resize:none;overflow:hidden;line-height:1.5;min-height:36px;box-
 .an-shake{animation:anShake .45s}
 @keyframes anPop{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}
 @keyframes anShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
-.qd-card{margin:0 12px 14px;border:1px solid var(--border-light);border-radius:14px;padding:12px 14px}
-.qd-met{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
-.qd-m{flex:1 1 120px;background:var(--elevated);border-radius:10px;padding:7px 10px}
-.qd-m small{display:block;font-size:.66rem;color:var(--muted)}
-.qd-m b{font-size:.86rem}
-.qd-m a{color:var(--info);text-decoration:none}
-.qd-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
-.qd-col{border:1px solid var(--border-light);border-radius:12px;padding:10px 12px;min-width:0}
-.qd-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:.84rem;margin-bottom:6px}
-.qd-id{font-weight:500;font-size:.7rem;color:var(--muted)}
-.qd-kv{display:grid;grid-template-columns:96px 1fr;gap:3px 8px;font-size:.76rem;margin:0}
-.qd-kv dt{color:var(--muted)}
-.qd-kv dd{margin:0;overflow-wrap:anywhere}
-.qd-sub{font-size:.66rem;color:var(--muted);margin:9px 0 5px}
-.qd-col .an-iss{display:block;width:100%;box-sizing:border-box;margin-top:8px}
-.qd-by{margin-top:8px;min-height:20px}
-.qd-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.qd-card{margin:0 12px 8px;border:1px solid var(--border-light);border-radius:12px}
+.qd-hd{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 12px;border-bottom:1px solid var(--border-light)}
+.qd-idl{font-weight:700;font-size:.84rem;color:var(--info);text-decoration:none}
+.qd-d{font-size:.72rem;color:var(--muted)}
+.qd-ch{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.qd-ch span{font-size:.68rem;padding:2px 8px;border-radius:999px;background:var(--elevated);color:var(--muted)}
+.qd-ch b{color:var(--text);font-weight:600}
+.qd-ln{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:7px 12px}
+.qd-ln+.qd-ln{border-top:1px solid var(--border-light)}
+.qd-tag{font-size:.68rem;font-weight:700;text-align:center;border-radius:8px;padding:2px 0;background:var(--elevated);color:var(--muted)}
+.qd-nm{font-size:.8rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qd-nm small{color:var(--muted);font-size:.72rem}
+.qd-rt .an-rb{padding:3px 9px;font-size:.68rem}
+.qd-is,.qd-by{grid-column:2 / 4}
+.qd-is .an-iss{display:block;width:100%;box-sizing:border-box}
+.qd-by small{display:inline;margin-left:6px;font-size:.66rem;color:var(--muted)}
+.qd-ft{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 12px;border-top:1px solid var(--border-light)}
+.qd-fb{display:flex;gap:6px}
+.qd-tg{background:none;border:0;color:var(--muted);font:600 .72rem var(--font);cursor:var(--cur-ptr,pointer)}
+.qd-tg.open{color:var(--text)}
+.qd-dt{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 16px;padding:8px 12px 10px;border-top:1px solid var(--border-light);font-size:.74rem;color:var(--muted)}
+.qd-dt b{color:var(--text);font-weight:500;overflow-wrap:anywhere}
 .an-note{margin:0 24px 12px;padding:10px 14px;border-radius:12px;background:var(--elevated);font-size:.74rem;color:var(--muted)}
 </style>
 <style id="ux-polish">
@@ -6179,7 +6184,7 @@ const QD_SHEET_ID='1B_zWCwwaT8Lr8VuEPElmLshjLq5xZXDWcPfOxVIsH2Q',QD_SHEET_NAME='
 const QD_API_URL='https://script.google.com/macros/s/AKfycbzhga9xZg1JBd92-L0WrAGCjkEjIRaaUekIdsXMsDGsU5QmhxvoaUBQZxkRX1D65MpX/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
 let qdLog={};
 let anSec=(()=>{try{return localStorage.getItem('an_sec')==='qd'?'qd':'db';}catch(_){return 'db';}})();
-let qdRows=[],qdMap={},qdLoaded=false,qdLoading=false,qdErr='',qdT=0,qdLimit=60,qdF={from:'',to:'',q:'',status:'',analyst:''};
+let qdRows=[],qdMap={},qdLoaded=false,qdLoading=false,qdErr='',qdT=0,qdLimit=30,qdF={from:'',to:'',q:'',status:'',shift:'',mine:false,chart:'',lab:new Set(),qc:new Set(),type:new Set(),pass:new Set(),analyst:new Set()},qdOpen='',qdDirty=false;
 function anSetSec(s){anSec=s;try{localStorage.setItem('an_sec',s);}catch(_){}_anFresh=true;renderAnalysis(document.getElementById('mainContent'));}
 function anSecBar(){return `<div class="an-bar" style="padding-bottom:6px"><button class="preset${anSec==='db'?' on':''}" onclick="anSetSec('db')">🗄 Database analysis</button><button class="preset${anSec==='qd'?' on':''}" onclick="anSetSec('qd')">🎯 Quality dashboard analysis</button></div>`;}
 const qdEm=v=>/^[-\u2010-\u2015]+$/.test(String(v||'').trim())?'Another Vendor':v;   // an email cell holding only "-" means the task was done by another vendor
@@ -6238,38 +6243,71 @@ function qdDb(id){
   try{anTasks();const t=anById(id);if(!t)return null;const hi=qdRevCol();
     return{lab:t.lab||'—',qc:(t.qc||'—')+(t.qshift?' ('+t.qshift+')':''),sub:t.time?fmt12(new Date(t.time)):'—',rev:hi>=0&&t.r[hi]?fmtDT(t.r[hi]):'—'};}catch(_){return null;}
 }
-function qdSet(k,v){qdLimit=60;qdF[k]=v;renderAnalysis(document.getElementById('mainContent'));}
-function qdMore(){qdLimit+=60;renderAnalysis(document.getElementById('mainContent'));}
+function qdSet(k,v){qdLimit=30;qdF[k]=v;renderAnalysis(document.getElementById('mainContent'));}
+function qdMore(){qdLimit+=30;renderAnalysis(document.getElementById('mainContent'));}
 function qdReload(){qdT=0;qdLoaded=false;qdErr='';anLogLoaded=false;renderAnalysis(document.getElementById('mainContent'));}
 function qdSid(side,key){return 'QD-'+side+'-'+key;}
-function qdFiltered(){
-  const f=qdF,q=f.q.trim().toLowerCase();
-  return qdRows.filter(it=>{
-    const d=extractDate(it.aDate)||'';
-    if(f.from&&d<f.from)return false;if(f.to&&d>f.to)return false;
-    const a=['FP','QA'].map(x=>anLog[qdSid(x,it.key)]).filter(Boolean);
-    if(f.status==='Not analyzed'&&a.length)return false;
-    if(f.status==='Analyzed'&&!a.length)return false;
-    if(f.status==='Has issue'&&!a.some(x=>x.issue))return false;
-    if(f.analyst&&!a.some(x=>x.analyst===f.analyst))return false;
-    if(q){const d1=qdDb(it.fp)||{},d2=qdDb(it.qa)||{};const hay=[it.fp,it.qa,it.aEmail,it.eEmail,d1.lab,d1.qc,d2.lab,d2.qc].join(' ').toLowerCase();if(hay.indexOf(q)<0)return false;}
-    return true;
-  }).sort((a,b)=>(extractDate(b.aDate)||'').localeCompare(extractDate(a.aDate)||''));
+/* ---- Quality section filters: their own state (qdF), independent from the Database analysis filters (anF) ---- */
+function qdMeta(it){const ts=[it.fp,it.qa].map(id=>id?anById(id):null).filter(Boolean),u=a=>[...new Set(a.filter(Boolean))];
+  return it._m={lab:u(ts.map(t=>t.lab)),qc:u(ts.map(t=>t.qc)),type:u(ts.map(t=>t.type)),pass:u(ts.map(t=>t.pass)),shift:u(ts.map(t=>t.shift))};}
+function qdVals(it,k){const m=it._m||qdMeta(it);if(k==='analyst')return [...new Set(['FP','QA'].map(s=>anLog[qdSid(s,it.key)]).filter(x=>x&&x.analyst).map(x=>x.analyst))];return m[k]||[];}
+function qdMatch(it,skip){
+  const f=qdF,m=it._m||qdMeta(it),d=extractDate(it.aDate)||'';
+  if(!qdSk(skip,'date')){if(f.from&&d<f.from)return false;if(f.to&&d>f.to)return false;}
+  for(const k of ['lab','qc','type','pass','analyst']){if(qdSk(skip,k)||!f[k].size)continue;if(!qdVals(it,k).some(v=>f[k].has(v)))return false;}
+  if(f.shift&&!qdSk(skip,'shift')&&m.shift.indexOf(f.shift)<0)return false;
+  const logs=['FP','QA'].map(s=>anLog[qdSid(s,it.key)]).filter(Boolean);
+  if(f.status==='Not analyzed'&&logs.length)return false;
+  if(f.status==='Analyzed'&&!logs.length)return false;
+  if(f.status==='Has issue'&&!logs.some(x=>x.issue))return false;
+  if(f.mine&&!['FP','QA'].some(s=>anIsMine(qdSid(s,it.key))))return false;
+  const q=f.q.trim().toLowerCase();
+  if(q){const d1=qdDb(it.fp)||{},d2=qdDb(it.qa)||{};if([it.fp,it.qa,it.aEmail,it.eEmail,d1.lab,d1.qc,d2.lab,d2.qc].join(' ').toLowerCase().indexOf(q)<0)return false;}
+  return true;
 }
-function qdRb(sid,k,cur,lock){return `<button class="an-rb ${k[0].toLowerCase()}${cur===k?' on':''}"${lock?' disabled style="opacity:.45;cursor:not-allowed"':''} onclick="qdRate('${sid}','${k}')">${k}</button>`;}
-function qdSide(it,side){
-  const fp=side==='FP',id=fp?it.fp:it.qa,sid=qdSid(side,it.key),db=qdDb(id),v=anCur(sid),lock=anLocked(sid),l=anLog[sid]||{},need=anNeedIssue(v),on=anIssueOn(v);
-  const em=fp?it.aEmail:it.eEmail;
-  const by=l.analyst?`<span class="an-by${anNorm(l.analyst)===anNorm(anMyName())?' me':''}" title="Analyzed by ${esc(l.analyst)}">✔ ${esc(l.analyst)}</span><small style="display:inline;margin-left:6px">${esc(fmtDT(l.ts)||l.date||'')}</small>`:'<small style="display:inline">Not analyzed</small>';
-  return `<div class="qd-col"><div class="qd-h"><span>${fp?'FP (Actual)':'QA (Expected)'}</span><span class="qd-id">${id?'task '+esc(id):'task id not found'}</span></div>
-  <dl class="qd-kv"><dt>${fp?'Actual':'Expected'} email</dt><dd>${esc(em||'—')}</dd><dt>${fp?'Actual':'Expected'} date</dt><dd>${esc(extractDate(fp?it.aDate:it.eDate)||(fp?it.aDate:it.eDate)||'—')}</dd></dl>
-  <div class="qd-sub">From Database${id&&!db?' — task not found':''}</div>
-  <dl class="qd-kv"><dt>Submitted by</dt><dd>${esc(db?db.lab:'—')}</dd><dt>QTC reviewed</dt><dd>${esc(db?db.qc:'—')}</dd><dt>Submit date</dt><dd>${esc(db?db.sub:'—')}</dd><dt>Review date</dt><dd>${esc(db?db.rev:'—')}</dd></dl>
-  <div class="qd-sub">${fp?'FP':'QA'} rate</div>
-  <span class="an-rg">${RATES.map(k=>qdRb(sid,k,v.lr,lock)).join('')}</span>
-  <textarea rows="1" class="an-iss${need?' an-need':''}" data-id="${esc(sid)}"${on?'':' style="display:none"'}${lock?' disabled':''} placeholder="${need?'Required — write the problem…':'Write the problem… (Enter to save)'}" oninput="qdTyping('${sid}',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();qdCommit('${jq(it.key)}')}">${esc(v.issue||'')}</textarea>
-  <div class="qd-by">${by}</div></div>`;
+function qdFiltered(){return qdRows.filter(it=>qdMatch(it,'')).sort((a,b)=>(extractDate(b.aDate)||'').localeCompare(extractDate(a.aDate)||''));}
+/* dropdown counts follow the OTHER active filters (same as the Database analysis) */
+function qdCountX(key){
+  const c={};qdRows.forEach(it=>{if(qdMatch(it,key))qdVals(it,key).forEach(v=>{c[v]=(c[v]||0)+1;});});
+  const sel=qdF[key] instanceof Set?[...qdF[key]]:(qdF[key]?[qdF[key]]:[]);sel.forEach(v=>{if(c[v]==null)c[v]=0;});
+  return Object.keys(c).sort().map(v=>({v,n:c[v]}));
 }
+function qdDD(key,label,opts,single){
+  const sel=single?new Set(qdF[key]?[qdF[key]]:[]):qdF[key];
+  const items=opts.map(o=>`<div class="dp-item${sel.has(o.v)?' on':''}" data-v="${esc(o.v)}" onclick="qdPick('${key}',this,${single?1:0})"><span class="dp-cb">${sel.has(o.v)?'✓':''}</span><span>${esc(o.v)}</span>${o.n!=null?`<span class="dp-cnt">${o.n}</span>`:''}</div>`).join('');
+  return `<div class="fg an-fg qd-fg" id="qdfg_${key}"><div class="fchip${sel.size?' has-sel':''}" onclick="qdTog('${key}')">${label}${sel.size?` <span class="chk-cnt">${sel.size}</span>`:''} <span class="chk-arr">▾</span></div><div class="dpanel${qdOpen===key?' open':''}" id="qddp_${key}"><input class="dp-srch" placeholder="Search…" oninput="qdSrch('${key}',this.value)"><div class="dp-list">${items}</div><div class="dp-foot"><button onclick="qdClear('${key}',${single?1:0})">✕ Clear</button><button onclick="qdDone()">✓ Done</button></div></div></div>`;
+}
+function qdTog(k){const o=qdOpen===k;if(o&&qdDirty){qdDone();return;}qdOpen=o?'':k;document.querySelectorAll('.qd-fg .dpanel').forEach(p=>p.classList.toggle('open',p.id==='qddp_'+qdOpen));if(qdOpen){const i=document.querySelector('#qddp_'+k+' .dp-srch');if(i)i.focus();}}
+function qdPick(k,el,single){const v=el.dataset.v;
+  if(single){qdF[k]=qdF[k]===v?'':v;qdDone();return;}
+  const S=qdF[k];S.has(v)?S.delete(v):S.add(v);el.classList.toggle('on',S.has(v));el.querySelector('.dp-cb').textContent=S.has(v)?'✓':'';qdDirty=true;}
+function qdSrch(k,q){q=q.toLowerCase();document.querySelectorAll('#qddp_'+k+' .dp-item').forEach(x=>x.style.display=x.dataset.v.toLowerCase().includes(q)?'':'none');}
+function qdClear(k,single){if(single)qdF[k]='';else qdF[k].clear();qdDone();}
+function qdDone(){qdLimit=30;qdOpen='';qdDirty=false;renderAnalysis(document.getElementById('mainContent'));}
+function qdClearAll(){qdF={from:'',to:'',q:'',status:'',shift:'',mine:false,chart:'',lab:new Set(),qc:new Set(),type:new Set(),pass:new Set(),analyst:new Set()};qdDone();}
+function qdPreset(k){const t=new Date(),y=new Date();y.setDate(t.getDate()-1);const r=k==='today'?[anYmd(t),anYmd(t)]:k==='yday'?[anYmd(y),anYmd(y)]:k==='week'?anWk(0):anWk(-1);
+  if(qdF.from===r[0]&&qdF.to===r[1]){qdF.from=qdF.to='';}else{qdF.from=r[0];qdF.to=r[1];}qdDone();}
+function qdRange(){
+  const P=[['today','Today',(()=>{const d=anYmd(new Date());return [d,d];})()],['yday','Yesterday',(()=>{const d=new Date();d.setDate(d.getDate()-1);const x=anYmd(d);return [x,x];})()],['week','This week',anWk(0)],['last','Last week',anWk(-1)]];
+  const on=k=>{const r=P.find(x=>x[0]===k)[2];return qdF.from===r[0]&&qdF.to===r[1];};
+  const lab=(qdF.from||qdF.to)?(qdF.from||'…')+' → '+(qdF.to||'…'):'Date range';
+  return P.map(x=>`<button class="preset${on(x[0])?' on':''}" onclick="qdPreset('${x[0]}')">${x[1]}</button>`).join('')+
+   `<div class="fg an-fg qd-fg" id="qdfg_range"><div class="fchip${(qdF.from||qdF.to)?' has-sel':''}" onclick="qdTog('range')">📅 ${lab} <span class="chk-arr">▾</span></div><div class="dpanel${qdOpen==='range'?' open':''}" id="qddp_range" style="min-width:250px;max-width:none"><div style="padding:12px;display:grid;grid-template-columns:48px 1fr;gap:10px;align-items:center"><label style="font-size:.74rem;color:var(--muted)">From</label><input type="date" id="qdFrom" value="${qdF.from}"><label style="font-size:.74rem;color:var(--muted)">To</label><input type="date" id="qdTo" value="${qdF.to}"></div><div class="dp-foot"><button onclick="qdF.from=qdF.to='';qdDone()">✕ Clear</button><button onclick="qdF.from=document.getElementById('qdFrom').value;qdF.to=document.getElementById('qdTo').value;qdDone()">✓ Apply</button></div></div></div>`;
+}
+function qdUpdSaveAll(){
+  const b=document.getElementById('qdSaveAll');if(!b)return;
+  const n=new Set(Object.keys(anDraft).filter(id=>/^QD-/.test(id)&&anIsDirty(id)&&!anLocked(id)).map(i=>i.slice(6))).size;
+  b.disabled=!n;b.classList.toggle('on',!!n);b.textContent='💾 Save all'+(n?' ('+n+')':'');
+}
+function qdSaveAll(){
+  if(!anAllowed())return;
+  const keys=[...new Set(Object.keys(anDraft).filter(id=>/^QD-/.test(id)&&anIsDirty(id)&&!anLocked(id)).map(i=>i.slice(6)))];
+  if(!keys.length){showToast('Nothing to save');return;}
+  for(const k of keys){if(qdCommit(k)===false)break;}
+  qdUpdSaveAll();
+}
+document.addEventListener('click',e=>{if(qdOpen&&!(e.target.closest&&e.target.closest('.qd-fg'))){if(qdDirty)qdDone();else{qdOpen='';document.querySelectorAll('.qd-fg .dpanel').forEach(p=>p.classList.remove('open'));}}});
+
 function qdBtnState(key){
   const s=['FP','QA'].map(x=>qdSid(x,key));
   if(s.some(i=>anIsDirty(i)&&!anLocked(i)))return{t:'💾 Save both',c:'on',d:false};
@@ -6278,17 +6316,106 @@ function qdBtnState(key){
   return{t:'💾 Save both',c:'',d:true};
 }
 function qdCardHtml(it){
-  const b=qdBtnState(it.key),url=safeUrl(it.url),n=qNum;
-  const met=(l,x)=>`<div class="qd-m"><small>${l}</small><b>${x}</b></div>`;
-  return `<div class="qd-card" data-k="${esc(it.key)}"><div class="qd-met">${met('Actual ID (FP task)',url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(it.fp)} ↗</a>`:esc(it.fp))}${met('Artifacts',isNaN(n(it.art))?esc(it.art||'—'):qFmt(n(it.art)))}${met('Attribute',qFmt(n(it.attr)))}${met('TVA F1',qFmt(n(it.tva)))}${met('Total accuracy',qFmt(n(it.acc)))}</div>
-  <div class="qd-cols">${qdSide(it,'FP')}${qdSide(it,'QA')}</div>
-  <div class="qd-foot"><button class="an-copy" type="button" onclick="qdCopy('${jq(it.key)}',this)">📋 Copy</button><button class="an-save ${b.c}" type="button"${b.d?' disabled':''} onclick="qdCommit('${jq(it.key)}')">${b.t}</button></div></div>`;
+  const b=qdBtnState(it.key),url=safeUrl(it.url),n=qNum,f=x=>isNaN(n(x))?esc(x||'—'):qFmt(n(x)),ch=(l,x)=>`<span>${l} <b>${x}</b></span>`,open=qdDet.has(it.key);
+  return `<div class="qd-card" data-k="${esc(it.key)}"><div class="qd-hd">${url?`<a class="qd-idl" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(it.fp)} ↗</a>`:`<b class="qd-idl">${esc(it.fp)}</b>`}<span class="qd-d">${esc(extractDate(it.aDate)||it.aDate||'')}</span><div class="qd-ch">${ch('Art',f(it.art))}${ch('Attr',f(it.attr))}${ch('TVA',f(it.tva))}${ch('Acc',f(it.acc))}</div></div>${qdSide(it,'FP')}${qdSide(it,'QA')}<div class="qd-ft"><button class="qd-tg${open?' open':''}" type="button" onclick="qdToggleDet('${jq(it.key)}',this)">▾ Details</button><span class="qd-fb"><button class="an-copy" type="button" onclick="qdCopy('${jq(it.key)}',this)">📋 Copy</button><button class="an-save ${b.c}" type="button"${b.d?' disabled':''} onclick="qdCommit('${jq(it.key)}')">${b.t}</button></span></div>${open?qdDetHtml(it):''}</div>`;
 }
-function qdRefresh(key){const el=document.querySelector('.qd-card[data-k="'+key+'"]'),it=qdMap[key];if(!el||!it)return;const tmp=document.createElement('div');tmp.innerHTML=qdCardHtml(it);el.replaceWith(tmp.firstElementChild);}
+let qdView='tasks',qdGroup='QC',qdDet=new Set();
+const qdSk=(s,k)=>(','+s+',').indexOf(','+k+',')>=0;
+function qdSetView(v){qdLimit=30;qdView=v;qdOpen='';qdDirty=false;renderAnalysis(document.getElementById('mainContent'));}
+function qdTabs(){return `<div class="an-bar" style="padding-bottom:6px">`+[['tasks','📋 Tasks'],['ratings','⭐ Ratings'],['analysts','👥 Analysts'],['issues','⚠️ Issues']].map(([k,l])=>`<button class="preset${qdView===k?' on':''}" onclick="qdSetView('${k}')">${l}</button>`).join('')+'<button class="preset" title="Reload from the sheet" onclick="qdReload()">↻</button></div>';}
+const qdInR=d=>(!qdF.from||d>=qdF.from)&&(!qdF.to||d<=qdF.to);
+/* one entry per saved side (FP or QA) of a task: who is rated, who rated, when */
+function qdEntries(skip){
+  anTasks();const out=[];
+  Object.keys(anLog).forEach(sid=>{
+    const m=sid.match(/^QD-(FP|QA)-(\d+)$/);if(!m)return;
+    const it=qdMap[m[2]];if(!it||!qdMatch(it,skip))return;
+    const l=anLog[sid];if(!l||!l.analyst)return;
+    const side=m[1],id=side==='FP'?it.fp:it.qa,t=id?anById(id):null;
+    out.push({it,side,sid,l,t,lab:t?t.lab:((side==='FP'?it.aEmail:it.eEmail)||'—'),qc:t?t.qc:'—',shift:t?t.shift:'',qshift:t?(t.qshift||t.shift):'',rate:l.lr||'',day:extractDate(l.date)||extractDate(l.ts)||'',day2:extractDate(l.ts)||extractDate(l.date)||'',analyst:l.analyst||'—',issue:l.issue||''});
+  });
+  return out;
+}
+function qdRatingsHtml(){
+  const ents=qdEntries('date,shift,analyst').filter(e=>qdInR(e.day)&&(!qdF.shift||(qdGroup==='QC'?e.qshift:e.shift)===qdF.shift));
+  const rated=ents.filter(e=>e.rate),gl=qdGroup==='QC'?'QTC':'Labeler';
+  let body=`<div class="an-bar">${qdRange()}</div><div class="an-note" style="padding:0 16px 6px">📅 Rates are counted by <b>Analysis Date</b> (the day the task was rated)</div><div class="an-bar"><label>Group by</label><button class="preset${qdGroup==='QC'?' on':''}" onclick="qdGroup='QC';qdSetView('ratings')">QTC</button><button class="preset${qdGroup==='Labeler'?' on':''}" onclick="qdGroup='Labeler';qdSetView('ratings')">Labeler</button><label>Shift</label>${['','M','N','ON'].map(v=>`<button class="preset${qdF.shift===v?' on':''}" onclick="qdSet('shift','${v}')">${v||'All'}</button>`).join('')}<button class="btn" onclick="qdShot(this)">📸 Screenshot</button></div>`;
+  body+='<div id="anRatingsBox">'+anLegend();
+  [['FP','FP (Actual)'],['QA','QA (Expected)']].forEach(([side,title])=>{
+    const g={};rated.filter(e=>e.side===side).forEach(e=>{const nm=qdGroup==='QC'?e.qc:e.lab;(g[nm]=g[nm]||{})[e.rate]=(g[nm][e.rate]||0)+1;});
+    const allc={};RATES.forEach(k=>{allc[k]=Object.values(g).reduce((s,c)=>s+(c[k]||0),0);});const prior=anScore(allc);
+    const nOf=c=>RATES.reduce((s,k)=>s+(c[k]||0),0);
+    const names=Object.keys(g).sort((a,b)=>(anWScore(g[b],prior)-anWScore(g[a],prior))||(nOf(g[b])-nOf(g[a]))||a.localeCompare(b)),tot={};
+    body+=`<div class="sec" style="margin:0 0 12px"><div class="sec-hd"><div class="sec-t">${title}</div><div class="sec-m">${names.reduce((s,n)=>s+nOf(g[n]),0)} tasks</div></div><div class="tbl-w"><table class="an-t"><tr><th>${gl}</th>${RATES.map(k=>`<th class="c">${k}</th>`).join('')}<th class="c">Total</th><th class="c">Score %</th><th class="c">Mix</th></tr>`+
+      names.map(n=>{const c=g[n],T=nOf(c);RATES.forEach(k=>tot[k]=(tot[k]||0)+(c[k]||0));return `<tr><td>${esc(n)}</td>${RATES.map(k=>`<td class="c">${c[k]||0}</td>`).join('')}<td class="c"><b>${T}</b></td><td class="c">${anScore(c).toFixed(1)}%</td><td>${anMix(c)}</td></tr>`;}).join('')+
+      (names.length?`<tr class="tot"><td>TOTAL</td>${RATES.map(k=>`<td class="c">${tot[k]||0}</td>`).join('')}<td class="c">${nOf(tot)}</td><td class="c">${anScore(tot).toFixed(1)}%</td><td>${anMix(tot)}</td></tr>`:'<tr><td colspan="8" style="text-align:center;color:var(--muted)">No rated tasks</td></tr>')+'</table></div></div>';
+  });
+  body+='</div><div id="anTrendBox">'+qdChart(rated)+'</div>';
+  return {body,meta:rated.length+' rated'};
+}
+function qdChart(rated){
+  const key=e=>qdGroup==='QC'?e.qc:e.lab,by={},tot={},ds=new Set();
+  rated.forEach(e=>{const r=e.rate,n=key(e),dy=e.day;if(!r||!dy||!n)return;ds.add(dy);by[n]=by[n]||{};by[n][dy]=by[n][dy]||{};by[n][dy][r]=(by[n][dy][r]||0)+1;tot[n]=(tot[n]||0)+1;});
+  const days=[...ds].sort(),names=Object.keys(by).sort((a,b)=>tot[b]-tot[a]),show=qdF.chart&&by[qdF.chart]?[qdF.chart]:names.slice(0,5);
+  const sel=`<div class="an-bar">${qdDD('chart',(qdGroup==='QC'?'QTC':'Labeler')+(qdF.chart?'':' · Top 5'),names.map(n=>({v:n,n:tot[n]})),true)}</div>`;
+  if(!days.length)return `<div class="sec" style="margin-top:12px"><div class="sec-hd"><div class="sec-t">📊 Score trend</div></div><div class="an-note">No rated tasks in this range.</div></div>`;
+  const W=900,H=260,L=44,R=16,T=14,B=34,col=['#1f6feb','#0d9488','#b7791f','#c4293f','#7c3aed'],x=i=>L+(days.length>1?i*(W-L-R)/(days.length-1):(W-L-R)/2),y=v=>T+(100-v)/100*(H-T-B);
+  let g='';[0,25,50,75,100].forEach(v=>g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border-light)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${v}</text>`);
+  const step=Math.ceil(days.length/10);days.forEach((d,i)=>{if(i%step===0)g+=`<text x="${x(i)}" y="${H-12}" text-anchor="middle" font-size="11" fill="var(--muted)">${d.slice(5)}</text>`;});
+  show.forEach((n,k)=>{const pts=days.map((d,i)=>by[n][d]?[x(i),y(anScore(by[n][d]))]:null).filter(Boolean);
+    g+=`<polyline fill="none" stroke="${col[k%5]}" stroke-width="2.4" stroke-linejoin="round" points="${pts.map(q=>q.join(',')).join(' ')}"/>`+pts.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="3.4" fill="${col[k%5]}"/>`).join('');});
+  const leg=show.map((n,k)=>`<span style="display:inline-flex;align-items:center;gap:6px;margin-right:16px;font-size:.78rem;color:var(--text)"><i style="width:10px;height:10px;border-radius:50%;background:${col[k%5]}"></i>${esc(n)}</span>`).join('');
+  return `<div class="sec" style="margin-top:12px;overflow:visible!important"><div class="sec-hd"><div class="sec-t">📊 Score trend</div><div class="sec-m">daily Score % by Analysis Date · FP + QA</div></div>${sel}<div style="padding:0 24px 8px">${leg}</div><div style="padding:0 16px 18px;overflow-x:auto"><svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:560px;height:auto">${g}</svg></div></div>`;
+}
+function qdShot(btn){
+  const s=[anGroup,anF.from,anF.to,anF.shift];anGroup=qdGroup;anF.from=qdF.from;anF.to=qdF.to;anF.shift=qdF.shift;
+  const back=()=>{anGroup=s[0];anF.from=s[1];anF.to=s[2];anF.shift=s[3];};
+  let p;try{p=anShot(btn);}catch(e){back();throw e;}
+  return Promise.resolve(p).then(back,back);
+}
+function qdAnalystsHtml(){
+  const ents=qdEntries('date,analyst').filter(e=>qdInR(e.day2)),per={},days={};
+  ents.forEach(e=>{const a=e.analyst;per[a]=per[a]||{FP:0,QA:0,issues:0,total:0};per[a][e.side]++;per[a].total++;if(e.issue)per[a].issues++;(days[e.day2]=days[e.day2]||{})[a]=(days[e.day2][a]||0)+1;});
+  const an=Object.keys(per).sort();
+  const body=`<div class="an-bar">${qdRange()}</div><div class="sec" style="margin:0 0 12px"><div class="sec-hd"><div class="sec-t">👥 Total per analyst</div><div class="sec-m">FP and QA are counted separately</div></div><div class="tbl-w"><table class="an-t"><tr><th>Analyst</th><th class="c">FP</th><th class="c">QA</th><th class="c">Issues</th><th class="c">Total</th></tr>`+
+    an.map(a=>`<tr><td>${esc(a)}</td><td class="c">${per[a].FP}</td><td class="c">${per[a].QA}</td><td class="c">${per[a].issues}</td><td class="c"><b>${per[a].total}</b></td></tr>`).join('')+(an.length?'':'<tr><td colspan="5" style="text-align:center;color:var(--muted)">No analyzed tasks</td></tr>')+
+    `</table></div></div><div class="sec"><div class="sec-hd"><div class="sec-t">📅 Per day</div></div><div class="tbl-w"><table class="an-t"><tr><th>Date</th>${an.map(a=>`<th class="c">${esc(a)}</th>`).join('')}<th class="c">Total</th></tr>`+
+    Object.keys(days).sort().reverse().map(d=>`<tr><td>${d}</td>${an.map(a=>`<td class="c">${days[d][a]||0}</td>`).join('')}<td class="c"><b>${Object.values(days[d]).reduce((s,x)=>s+x,0)}</b></td></tr>`).join('')+'</table></div></div>';
+  return {body,meta:ents.length+' analyzed'};
+}
+function qdIssuesHtml(){
+  const base=qdEntries('date,qc,analyst').filter(e=>e.issue&&qdInR(e.day));
+  const okA=e=>!qdF.analyst.size||qdF.analyst.has(e.analyst),okQ=e=>!qdF.qc.size||qdF.qc.has(e.qc);
+  const cnt=(arr,fn)=>{const m={};arr.forEach(e=>{const v=fn(e);if(v)m[v]=(m[v]||0)+1;});return Object.keys(m).sort().map(v=>({v,n:m[v]}));};
+  const iss=base.filter(e=>okA(e)&&okQ(e));
+  const body=`<div class="an-bar">${qdRange()}${qdDD('analyst','🧑‍💻 Analyst',cnt(base.filter(okQ),e=>e.analyst))}${qdDD('qc','🏷 QTC',cnt(base.filter(okA),e=>e.qc))}${(qdF.analyst.size||qdF.qc.size)?'<button class="preset" onclick="qdF.analyst.clear();qdF.qc.clear();qdDone()">✕ Clear filters</button>':''}</div>`+
+    `<div class="tbl-w" style="max-height:620px"><table class="an-t"><tr><th>Task</th><th>Time</th><th>Side</th><th>Labeler</th><th>QTC</th><th>Rate</th><th>Analyst</th><th>Issue / Problem</th></tr>`+
+    iss.map(e=>{const url=safeUrl(e.it.url),id=e.side==='FP'?e.it.fp:e.it.qa;return `<tr><td>${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(id||e.it.fp)} ↗</a>`:esc(id||e.it.fp)}</td><td>${esc(fmtDT(e.l.ts)||e.l.date||'')}</td><td>${e.side}</td><td>${esc(e.lab)}</td><td>${esc(e.qc)}</td><td>${esc(e.rate)}</td><td>${esc(e.analyst)}</td><td style="white-space:normal">${esc(e.issue)}</td></tr>`;}).join('')+'</table></div>';
+  return {body,meta:iss.length+' issues'};
+}
+function qdToggleDet(key,btn){
+  const card=document.querySelector('.qd-card[data-k="'+key+'"]'),it=qdMap[key];if(!card||!it)return;
+  const dt=card.querySelector('.qd-dt');
+  if(dt){dt.remove();qdDet.delete(key);btn.classList.remove('open');}else{card.insertAdjacentHTML('beforeend',qdDetHtml(it));qdDet.add(key);btn.classList.add('open');}
+}
+function qdDetHtml(it){
+  const d1=qdDb(it.fp)||{},d2=qdDb(it.qa)||{},r=(l,x)=>`<div>${l} <b>${esc(x||'—')}</b></div>`;
+  return `<div class="qd-dt">${r('FP email',it.aEmail)}${r('QA email',it.eEmail)}${r('FP task',it.fp)}${r('QA task',it.qa)}${r('FP submit',d1.sub)}${r('QA submit',d2.sub)}${r('FP review',d1.rev)}${r('QA review',d2.rev)}${r('Actual date',extractDate(it.aDate)||it.aDate)}${r('Expected date',extractDate(it.eDate)||it.eDate)}</div>`;
+}
+const QD_SHORT={Excellent:'Exc',Good:'Good',Average:'Avg',Poor:'Poor'};
+function qdRb(sid,k,cur,lock){return `<button class="an-rb ${k[0].toLowerCase()}${cur===k?' on':''}" title="${k}"${lock?' disabled style="opacity:.45;cursor:not-allowed"':''} onclick="qdRate('${sid}','${k}')">${QD_SHORT[k]}</button>`;}
+function qdSide(it,side){
+  const fp=side==='FP',id=fp?it.fp:it.qa,sid=qdSid(side,it.key),db=qdDb(id),v=anCur(sid),lock=anLocked(sid),l=anLog[sid]||{},need=anNeedIssue(v),on=anIssueOn(v),em=fp?it.aEmail:it.eEmail;
+  const nm=db?`${esc(db.lab)} <small>· QTC ${esc(db.qc)}</small>`:`${esc(em||'—')} <small>${id?'· not in Database':'· task id not found'}</small>`;
+  const by=l.analyst?`<div class="qd-by"><span class="an-by${anNorm(l.analyst)===anNorm(anMyName())?' me':''}" title="Analyzed by ${esc(l.analyst)}">✔ ${esc(l.analyst)}</span><small>${esc(fmtDT(l.ts)||l.date||'')}</small></div>`:'';
+  return `<div class="qd-ln"><span class="qd-tag">${side}</span><div class="qd-nm">${nm}</div><span class="an-rg qd-rt">${RATES.map(k=>qdRb(sid,k,v.lr,lock)).join('')}</span>${on?`<div class="qd-is"><textarea rows="1" class="an-iss${need?' an-need':''}" data-id="${esc(sid)}"${lock?' disabled':''} placeholder="${need?'Required — write the problem…':'Write the problem… (Enter to save)'}" oninput="qdTyping('${sid}',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();qdCommit('${jq(it.key)}')}">${esc(v.issue||'')}</textarea></div>`:''}${by}</div>`;
+}
+function qdRefresh(key){const el=document.querySelector('.qd-card[data-k="'+key+'"]'),it=qdMap[key];if(!el||!it)return;const tmp=document.createElement('div');tmp.innerHTML=qdCardHtml(it);el.replaceWith(tmp.firstElementChild);qdUpdSaveAll();}
 function qdMark(id){
   const key=id.slice(6),card=document.querySelector('.qd-card[data-k="'+key+'"]');if(!card)return;
   const b=qdBtnState(key),btn=card.querySelector('.an-save');
   if(btn){btn.className='an-save '+b.c;btn.disabled=b.d;btn.textContent=b.t;}
+  qdUpdSaveAll();
   const ta=card.querySelector('.an-iss[data-id="'+id+'"]');if(ta)ta.classList.toggle('an-need',anNeedIssue(anCur(id)));
 }
 function qdTyping(sid,val){anDraftSet(sid,{issue:val});qdMark(sid);}
@@ -6306,7 +6433,7 @@ function qdCommit(key){
   if(!QD_API_URL){showToast('⚠️ QD_API_URL is empty — deploy qd_analysis_script.gs and paste its URL in index.html');return;}
   const ids=['FP','QA'].map(x=>qdSid(x,key)),dirty=ids.filter(i=>anIsDirty(i)&&!anLocked(i));
   if(!dirty.length){let r=false;ids.forEach(i=>{if(anPending[i]){anFailed.delete(i);r=true;}});if(r){qdRefresh(key);anFlush();}else showToast('Nothing to save for task '+key);return;}
-  for(const id of dirty){const v=anCur(id);if(!anIssueOn(v))v.issue='';if(anNeedIssue(v)){anBigAlert(id);return;}}
+  for(const id of dirty){const v=anCur(id);if(!anIssueOn(v))v.issue='';if(anNeedIssue(v)){anBigAlert(id);return false;}}
   dirty.forEach(id=>{
     const v=anCur(id),l=anLog[id];
     const e={id:id,lr:v.lr||'',qr:'',issue:anIssueOn(v)?String(v.issue||'').trim():'',analyst:(l&&l.analyst&&anIsSV()?l.analyst:anMyName()),date:((l&&(extractDate(l.ts)||extractDate(l.date)))||anYmd(new Date())),ts:(l&&l.ts)||'',rid:anNewRid()};
@@ -6315,7 +6442,7 @@ function qdCommit(key){
     anPending[id]=e;anPendSave();anRecent[id]={e:anLog[id],ts:Date.now()};qdLog[id]=anLog[id];
   });
   try{localStorage.setItem('an_log',JSON.stringify(anLog));}catch(_){}
-  qdRefresh(key);anFlush();
+  qdRefresh(key);anFlush();return true;
 }
 function qdCopy(key,btn){
   const it=qdMap[key];if(!it)return;
@@ -6325,7 +6452,7 @@ function qdCopy(key,btn){
   try{navigator.clipboard.writeText(txt).then(done,()=>showToast('Copy failed'));}catch(_){showToast('Copy failed');}
 }
 function renderQD(mc){
-  const wrap=(meta,body)=>{mc.innerHTML=`<div class="an-wrap"><div id="anSyncBar" class="an-sync" style="display:none"></div><div class="sec" style="overflow:visible!important"><div class="sec-hd"><div class="sec-t">🔎 Analysis</div><div class="sec-m">${meta}</div></div>${anSecBar()}${body}</div></div>`;anUpdSaveAll();anUpdBanner();};
+  const wrap=(meta,body)=>{mc.innerHTML=`<div class="an-wrap"><div id="anSyncBar" class="an-sync" style="display:none"></div><div class="sec" style="overflow:visible!important"><div class="sec-hd"><div class="sec-t">🔎 Analysis</div><div class="sec-m">${meta}</div></div>${anSecBar()}${body}</div></div>`;anUpdSaveAll();anUpdBanner();qdUpdSaveAll();};
   const again=()=>{if(activeLoc==='__analysis__'&&anSec==='qd')renderQD(document.getElementById('mainContent'));};
   if(!qdLoaded){
     if(qdErr){wrap('',`<div class="an-note">⚠ Could not read the Quality sheet: ${esc(qdErr)}</div><div class="an-bar"><button class="preset" onclick="qdReload()">↻ Retry</button></div>`);return;}
@@ -6333,20 +6460,24 @@ function renderQD(mc){
   }
   qdLoad(false,null);
   const _wy=window.scrollY;
-  anTasks();
-  const all=qdFiltered(),shown=all.slice(0,qdLimit);
-  const analysts={},cnt={};
-  qdRows.forEach(it=>['FP','QA'].forEach(s=>{const l=anLog[qdSid(s,it.key)];if(l&&l.analyst){analysts[l.analyst]=1;cnt[l.analyst]=(cnt[l.analyst]||0)+1;}}));
-  const an=Object.keys(analysts).sort();
-  const dd=`<select onchange="qdSet('analyst',this.value)"><option value="">🧑‍💻 All analysts</option>${an.map(a=>`<option value="${esc(a)}"${qdF.analyst===a?' selected':''}>${esc(a)} (${cnt[a]})</option>`).join('')}</select>`;
-  const st=`<select onchange="qdSet('status',this.value)">${['','Not analyzed','Analyzed','Has issue'].map(v=>`<option value="${v}"${qdF.status===v?' selected':''}>${v||'Status: all'}</option>`).join('')}</select>`;
-  const clr=(qdF.from||qdF.to||qdF.q||qdF.status||qdF.analyst)?'<button class="preset" onclick="qdF={from:\'\',to:\'\',q:\'\',status:\'\',analyst:\'\'};qdLimit=60;renderAnalysis(document.getElementById(\'mainContent\'))">✕ Clear all</button>':'';
-  const body=`<div class="an-bar"><label>From</label><input type="date" value="${esc(qdF.from)}" onchange="qdSet('from',this.value)"><label>To</label><input type="date" value="${esc(qdF.to)}" onchange="qdSet('to',this.value)">${st}${dd}<input placeholder="Task id / email / name…" value="${esc(qdF.q)}" onchange="qdSet('q',this.value)">${clr}<button class="preset" title="Reload the Quality sheet and the ratings" onclick="qdReload()">↻</button></div>`
-   +(QD_API_URL?'':'<div class="an-note">⚠ QD_API_URL is empty — ratings cannot be saved yet. Deploy qd_analysis_script.gs and paste its URL in index.html.</div>')
-   +(an.length?`<div class="an-note">Analysts: ${an.map(a=>esc(a)+' <b>'+cnt[a]+'</b>').join(' · ')} <span style="opacity:.7">(FP + QA ratings)</span></div>`:'')
-   +shown.map(qdCardHtml).join('')+(shown.length?'':'<div class="an-note">No tasks match the filters</div>')
-   +(all.length>qdLimit?`<button class="an-more" type="button" onclick="qdMore()">Load more (${all.length-qdLimit} left)</button>`:'');
-  wrap(all.length+' tasks',body);window.scrollTo(0,_wy);
+  anTasks();qdRows.forEach(qdMeta);
+  const note=QD_API_URL?'':'<div class="an-note">⚠ QD_API_URL is empty — ratings cannot be saved yet. Deploy qd_analysis_script.gs and paste its URL in index.html.</div>';
+  let meta='',body='';
+  if(qdView==='ratings'){const r=qdRatingsHtml();meta=r.meta;body=r.body;}
+  else if(qdView==='analysts'){const r=qdAnalystsHtml();meta=r.meta;body=r.body;}
+  else if(qdView==='issues'){const r=qdIssuesHtml();meta=r.meta;body=r.body;}
+  else{
+    const all=qdFiltered(),shown=all.slice(0,qdLimit);meta=all.length+' tasks';
+    const analysts={},cnt={};
+    qdRows.forEach(it=>['FP','QA'].forEach(s=>{const l=anLog[qdSid(s,it.key)];if(l&&l.analyst){analysts[l.analyst]=1;cnt[l.analyst]=(cnt[l.analyst]||0)+1;}}));
+    const an=Object.keys(analysts).sort();
+    const hasF=qdF.from||qdF.to||qdF.q||qdF.status||qdF.shift||qdF.mine||qdF.lab.size||qdF.qc.size||qdF.type.size||qdF.pass.size||qdF.analyst.size;
+    body=`<div class="an-bar">${qdRange()}${qdDD('lab','👤 Labeler',qdCountX('lab'))}${qdDD('qc','🏷 QTC',qdCountX('qc'))}${qdDD('type','Type',qdCountX('type'))}${qdDD('pass','✅ Pass',qdCountX('pass'))}${qdDD('shift','🕒 Shift',qdCountX('shift'),true)}${qdDD('status','Status',['Not analyzed','Analyzed','Has issue'].map(v=>({v})),true)}${qdDD('analyst','🧑‍💻 Analyst',qdCountX('analyst'))}<input placeholder="Task id / name…" value="${esc(qdF.q)}" onchange="qdSet('q',this.value)"><button class="preset${qdF.mine?' on':''}" onclick="qdF.mine=!qdF.mine;qdDone()">👤 My tasks</button>${hasF?'<button class="preset" onclick="qdClearAll()">✕ Clear all</button>':''}<button id="qdSaveAll" class="an-saveall" title="Save all" type="button" disabled onclick="qdSaveAll()">💾 Save all</button></div>`
+     +(an.length?`<div class="an-note">Analysts: ${an.map(a=>esc(a)+' <b>'+cnt[a]+'</b>').join(' · ')} <span style="opacity:.7">(FP + QA ratings)</span></div>`:'')
+     +shown.map(qdCardHtml).join('')+(shown.length?'':'<div class="an-note">No tasks match the filters</div>')
+     +(all.length>qdLimit?`<button class="an-more" type="button" onclick="qdMore()">Load more (${all.length-qdLimit} left)</button>`:'');
+  }
+  wrap(meta,qdTabs()+note+body);window.scrollTo(0,_wy);
 }
 setInterval(()=>{if(activeLoc!=='__analysis__'||anSec!=='qd'||document.hidden||!qdLoaded||qdLoading||anFlushing)return;if(Object.keys(anDraft).some(anIsDirty))return;const s0=anSig();qdLoadLog(()=>{if(activeLoc==='__analysis__'&&anSec==='qd'&&anSig()!==s0&&!Object.keys(anDraft).some(anIsDirty))renderQD(document.getElementById('mainContent'));});},30000);
 setInterval(()=>{if(activeLoc!=='__analysis__'||anSec!=='qd'||document.hidden||!qdLoaded)return;if(Object.keys(anDraft).some(anIsDirty))return;qdLoad(true,()=>{if(activeLoc==='__analysis__'&&anSec==='qd'&&!Object.keys(anDraft).some(anIsDirty))renderQD(document.getElementById('mainContent'));});},300000);
