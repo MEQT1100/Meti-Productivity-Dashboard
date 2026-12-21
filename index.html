@@ -5493,13 +5493,17 @@ textarea.an-iss{resize:none;overflow:hidden;line-height:1.5;min-height:36px;box-
 .qd-ch{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 .qd-ch span{font-size:.68rem;padding:2px 8px;border-radius:999px;background:var(--elevated);color:var(--muted)}
 .qd-ch b{color:var(--text);font-weight:600}
-.qd-ln{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:7px 12px}
+.qd-ln{display:grid;grid-template-columns:30px minmax(0,1fr);gap:4px 10px;align-items:center;padding:7px 12px}
 .qd-ln+.qd-ln{border-top:1px solid var(--border-light)}
 .qd-tag{font-size:.68rem;font-weight:700;text-align:center;border-radius:8px;padding:2px 0;background:var(--elevated);color:var(--muted)}
 .qd-nm{font-size:.8rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qd-nm small{color:var(--muted);font-size:.72rem}
 .qd-rt .an-rb{padding:3px 9px;font-size:.68rem}
-.qd-is,.qd-by{grid-column:2 / 4}
+.qd-is,.qd-by{grid-column:2 / -1}
+.qd-pp{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:6px 18px;min-width:0}
+.qd-pr{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0}
+.qd-who{font-size:.8rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qd-who small{color:var(--muted);font-size:.66rem;margin-right:4px}
 .qd-is .an-iss{display:block;width:100%;box-sizing:border-box}
 .qd-by small{display:inline;margin-left:6px;font-size:.66rem;color:var(--muted)}
 .qd-ft{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 12px;border-top:1px solid var(--border-light)}
@@ -5833,7 +5837,7 @@ async function anSend(e){
   for(let i=0;i<3;i++){
     if(i>0&&await anInSheet(e))return{ok:true};     // retrying after a lost answer: look first
     try{
-      const _t0=Date.now();if(/^QD-/.test(e.id)&&!QD_API_URL)return{ok:false,error:'QD_API_URL is empty'};const r=await anFetch(/^QD-/.test(e.id)?QD_API_URL:ANALYSIS_API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},cache:'no-store',body:JSON.stringify({action:'rate',email:anMe(),token:getAuthToken(),taskId:e.id,analyst:e.analyst,labelerRating:e.lr,qcRating:e.qr,issue:e.issue||'',date:e.date,reqId:e.rid})});
+      const _t0=Date.now();if(/^QD-/.test(e.id)&&!QD_API_URL)return{ok:false,error:'QD_API_URL is empty'};const r=await anFetch(/^QD-/.test(e.id)?QD_API_URL:ANALYSIS_API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},cache:'no-store',body:JSON.stringify({action:'rate',email:anMe(),token:getAuthToken(),taskId:e.id,analyst:e.analyst,labelerRating:e.lr,qcRating:e.qr,issue:e.issue||'',date:e.date,reqId:e.rid,qd:e.qd||null})});
       const j=await r.json();console.log('Analysis save of '+e.id+' answered in '+(Date.now()-_t0)+' ms');
       if(j&&j.ok)return{ok:true};
       err=(j&&j.error)||'server error';
@@ -6181,7 +6185,7 @@ function renderAnalysis(mc){
 
 /* ===== Analysis > Quality dashboard section (FP + QA rated separately; data from the "Analysis From QualityDashboard" sheet, tab Export) ===== */
 const QD_SHEET_ID='1B_zWCwwaT8Lr8VuEPElmLshjLq5xZXDWcPfOxVIsH2Q',QD_SHEET_NAME='Export',QD_LOG_SHEET='Analysis Log';
-const QD_API_URL='https://script.google.com/macros/s/AKfycbzhga9xZg1JBd92-L0WrAGCjkEjIRaaUekIdsXMsDGsU5QmhxvoaUBQZxkRX1D65MpX/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
+const QD_API_URL='https://script.google.com/macros/s/AKfycbyfBLvICgRSEys0GSdpfRedJznmqg7N4gCma199TOaWAf9NnnIR3mhB1bCE_XXpUeDe/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
 let qdLog={};
 let anSec=(()=>{try{return localStorage.getItem('an_sec')==='qd'?'qd':'db';}catch(_){return 'db';}})();
 let qdRows=[],qdMap={},qdLoaded=false,qdLoading=false,qdErr='',qdT=0,qdLimit=30,qdF={from:'',to:'',q:'',status:'',shift:'',mine:false,chart:'',lab:new Set(),qc:new Set(),type:new Set(),pass:new Set(),analyst:new Set()},qdOpen='',qdDirty=false;
@@ -6218,7 +6222,7 @@ function qdLoad(force,cb){
 function qdMergeLog(){
   Object.keys(anLog).forEach(id=>{if(/^QD-/.test(id))delete anLog[id];});
   Object.keys(qdLog).forEach(id=>{anLog[id]=qdLog[id];});
-  Object.keys(anPending).forEach(id=>{if(/^QD-/.test(id)){const e=anPending[id];anLog[id]={analyst:e.analyst,lr:e.lr,qr:'',issue:e.issue,date:e.date,ts:e.ts||''};}});
+  Object.keys(anPending).forEach(id=>{if(/^QD-/.test(id)){const e=anPending[id];anLog[id]={analyst:e.analyst,lr:e.lr,qr:e.qr||'',issue:e.issue,date:e.date,ts:e.ts||''};}});
 }
 /* the Quality ratings live in the "Analysis Log" tab of the Quality sheet (separate from the Database one) */
 function qdLoadLog(cb){
@@ -6227,9 +6231,9 @@ function qdLoadLog(cb){
    .then(r=>r.ok?r.text():Promise.reject()).then(t=>{
      const rows=parseCSV(t).filter(r=>r&&r.length),n={};
      const h=(rows[0]||[]).map(x=>String(x||'').trim().toLowerCase()),ix=k=>h.indexOf(k);
-     if(ix('task id')>=0){const tsI=ix('timestamp');
-       rows.slice(1).forEach(r=>{const id=String(r[ix('task id')]||'').trim();if(!/^QD-/.test(id))return;
-         n[id]={analyst:r[ix('analyst')]||'',lr:r[ix('labeler rating')]||'',qr:'',issue:String(r[ix('issue')]||'').trim(),date:r[ix('analysis date')]||'',ts:tsI>=0?(r[tsI]||''):''};});}
+     if(ix('task id')>=0||ix('key')>=0){const tsI=ix('timestamp'),kI=ix('key')>=0?ix('key'):ix('task id');
+       rows.slice(1).forEach(r=>{const id=String(r[kI]||'').trim();if(!/^QD-/.test(id))return;
+         n[id]={analyst:r[ix('analyst')]||'',lr:r[ix('labeler rating')]||'',qr:r[ix('qc rating')]||'',issue:String(r[ix('issue')]||'').trim(),date:r[ix('analysis date')]||'',ts:tsI>=0?(r[tsI]||''):''};});}
      qdLog=n;
      const now=Date.now();   // just saved but the sheet read has not caught up yet → keep it
      Object.keys(anRecent).forEach(id=>{if(/^QD-/.test(id)&&now-anRecent[id].ts<120000){const x=qdLog[id],r=anRecent[id].e;if(!x||['lr','issue'].some(k=>String(x[k]||'')!==String(r[k]||'')))qdLog[id]=r;}});
@@ -6332,7 +6336,7 @@ function qdEntries(skip){
     const it=qdMap[m[2]];if(!it||!qdMatch(it,skip))return;
     const l=anLog[sid];if(!l||!l.analyst)return;
     const side=m[1],id=side==='FP'?it.fp:it.qa,t=id?anById(id):null;
-    out.push({it,side,sid,l,t,lab:t?t.lab:((side==='FP'?it.aEmail:it.eEmail)||'—'),qc:t?t.qc:'—',shift:t?t.shift:'',qshift:t?(t.qshift||t.shift):'',rate:l.lr||'',day:extractDate(l.date)||extractDate(l.ts)||'',day2:extractDate(l.ts)||extractDate(l.date)||'',analyst:l.analyst||'—',issue:l.issue||''});
+    out.push({it,side,sid,l,t,lab:t?t.lab:((side==='FP'?it.aEmail:it.eEmail)||'—'),qc:t?t.qc:'—',shift:t?t.shift:'',qshift:t?(t.qshift||t.shift):'',rateL:l.lr||'',rateQ:l.qr||'',rate:(qdGroup==='QC'?l.qr:l.lr)||'',day:extractDate(l.date)||extractDate(l.ts)||'',day2:extractDate(l.ts)||extractDate(l.date)||'',analyst:l.analyst||'—',issue:l.issue||''});
   });
   return out;
 }
@@ -6389,8 +6393,8 @@ function qdIssuesHtml(){
   const cnt=(arr,fn)=>{const m={};arr.forEach(e=>{const v=fn(e);if(v)m[v]=(m[v]||0)+1;});return Object.keys(m).sort().map(v=>({v,n:m[v]}));};
   const iss=base.filter(e=>okA(e)&&okQ(e));
   const body=`<div class="an-bar">${qdRange()}${qdDD('analyst','🧑‍💻 Analyst',cnt(base.filter(okQ),e=>e.analyst))}${qdDD('qc','🏷 QTC',cnt(base.filter(okA),e=>e.qc))}${(qdF.analyst.size||qdF.qc.size)?'<button class="preset" onclick="qdF.analyst.clear();qdF.qc.clear();qdDone()">✕ Clear filters</button>':''}</div>`+
-    `<div class="tbl-w" style="max-height:620px"><table class="an-t"><tr><th>Task</th><th>Time</th><th>Side</th><th>Labeler</th><th>QTC</th><th>Rate</th><th>Analyst</th><th>Issue / Problem</th></tr>`+
-    iss.map(e=>{const url=safeUrl(e.it.url),id=e.side==='FP'?e.it.fp:e.it.qa;return `<tr><td>${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(id||e.it.fp)} ↗</a>`:esc(id||e.it.fp)}</td><td>${esc(fmtDT(e.l.ts)||e.l.date||'')}</td><td>${e.side}</td><td>${esc(e.lab)}</td><td>${esc(e.qc)}</td><td>${esc(e.rate)}</td><td>${esc(e.analyst)}</td><td style="white-space:normal">${esc(e.issue)}</td></tr>`;}).join('')+'</table></div>';
+    `<div class="tbl-w" style="max-height:620px"><table class="an-t"><tr><th>Task</th><th>Time</th><th>Side</th><th>Labeler</th><th>QTC</th><th>Labeler rate</th><th>QTC rate</th><th>Analyst</th><th>Issue / Problem</th></tr>`+
+    iss.map(e=>{const url=safeUrl(e.it.url),id=e.side==='FP'?e.it.fp:e.it.qa;return `<tr><td>${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(id||e.it.fp)} ↗</a>`:esc(id||e.it.fp)}</td><td>${esc(fmtDT(e.l.ts)||e.l.date||'')}</td><td>${e.side}</td><td>${esc(e.lab)}</td><td>${esc(e.qc)}</td><td>${esc(e.rateL)}</td><td>${esc(e.rateQ)}</td><td>${esc(e.analyst)}</td><td style="white-space:normal">${esc(e.issue)}</td></tr>`;}).join('')+'</table></div>';
   return {body,meta:iss.length+' issues'};
 }
 function qdToggleDet(key,btn){
@@ -6403,12 +6407,13 @@ function qdDetHtml(it){
   return `<div class="qd-dt">${r('FP email',it.aEmail)}${r('QA email',it.eEmail)}${r('FP task',it.fp)}${r('QA task',it.qa)}${r('FP submit',d1.sub)}${r('QA submit',d2.sub)}${r('FP review',d1.rev)}${r('QA review',d2.rev)}${r('Actual date',extractDate(it.aDate)||it.aDate)}${r('Expected date',extractDate(it.eDate)||it.eDate)}</div>`;
 }
 const QD_SHORT={Excellent:'Exc',Good:'Good',Average:'Avg',Poor:'Poor'};
-function qdRb(sid,k,cur,lock){return `<button class="an-rb ${k[0].toLowerCase()}${cur===k?' on':''}" title="${k}"${lock?' disabled style="opacity:.45;cursor:not-allowed"':''} onclick="qdRate('${sid}','${k}')">${QD_SHORT[k]}</button>`;}
+function qdRb(sid,f,k,cur,lock){return `<button class="an-rb ${k[0].toLowerCase()}${cur===k?' on':''}" title="${k}"${lock?' disabled style="opacity:.45;cursor:not-allowed"':''} onclick="qdRate('${sid}','${f}','${k}')">${QD_SHORT[k]}</button>`;}
 function qdSide(it,side){
   const fp=side==='FP',id=fp?it.fp:it.qa,sid=qdSid(side,it.key),db=qdDb(id),v=anCur(sid),lock=anLocked(sid),l=anLog[sid]||{},need=anNeedIssue(v),on=anIssueOn(v),em=fp?it.aEmail:it.eEmail;
-  const nm=db?`${esc(db.lab)} <small>· QTC ${esc(db.qc)}</small>`:`${esc(em||'—')} <small>${id?'· not in Database':'· task id not found'}</small>`;
+  const lab=db?esc(db.lab):`${esc(em||'—')} <small>${id?'· not in Database':'· task id not found'}</small>`,qc=db?esc(db.qc):'—';
+  const grp=(f,who,name)=>`<div class="qd-pr"><div class="qd-who"><small>${who}</small> ${name}</div><span class="an-rg qd-rt">${RATES.map(k=>qdRb(sid,f,k,v[f],lock)).join('')}</span></div>`;
   const by=l.analyst?`<div class="qd-by"><span class="an-by${anNorm(l.analyst)===anNorm(anMyName())?' me':''}" title="Analyzed by ${esc(l.analyst)}">✔ ${esc(l.analyst)}</span><small>${esc(fmtDT(l.ts)||l.date||'')}</small></div>`:'';
-  return `<div class="qd-ln"><span class="qd-tag">${side}</span><div class="qd-nm">${nm}</div><span class="an-rg qd-rt">${RATES.map(k=>qdRb(sid,k,v.lr,lock)).join('')}</span>${on?`<div class="qd-is"><textarea rows="1" class="an-iss${need?' an-need':''}" data-id="${esc(sid)}"${lock?' disabled':''} placeholder="${need?'Required — write the problem…':'Write the problem… (Enter to save)'}" oninput="qdTyping('${sid}',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();qdCommit('${jq(it.key)}')}">${esc(v.issue||'')}</textarea></div>`:''}${by}</div>`;
+  return `<div class="qd-ln"><span class="qd-tag">${side}</span><div class="qd-pp">${grp('lr','Labeler',lab)}${grp('qr','QTC',qc)}</div>${on?`<div class="qd-is"><textarea rows="1" class="an-iss${need?' an-need':''}" data-id="${esc(sid)}"${lock?' disabled':''} placeholder="${need?'Required — write the problem…':'Write the problem… (Enter to save)'}" oninput="qdTyping('${sid}',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();qdCommit('${jq(it.key)}')}">${esc(v.issue||'')}</textarea></div>`:''}${by}</div>`;
 }
 function qdRefresh(key){const el=document.querySelector('.qd-card[data-k="'+key+'"]'),it=qdMap[key];if(!el||!it)return;const tmp=document.createElement('div');tmp.innerHTML=qdCardHtml(it);el.replaceWith(tmp.firstElementChild);qdUpdSaveAll();}
 function qdMark(id){
@@ -6419,11 +6424,11 @@ function qdMark(id){
   const ta=card.querySelector('.an-iss[data-id="'+id+'"]');if(ta)ta.classList.toggle('an-need',anNeedIssue(anCur(id)));
 }
 function qdTyping(sid,val){anDraftSet(sid,{issue:val});qdMark(sid);}
-function qdRate(sid,k){
+function qdRate(sid,f,k){
   if(!anAllowed()||anLocked(sid))return;
   anWarm();
-  const was=anCur(sid).lr;
-  anDraftSet(sid,{lr:was===k?'':k});
+  const was=anCur(sid)[f];
+  anDraftSet(sid,{[f]:was===k?'':k});
   if(!anIssueOn(anCur(sid))&&String(anCur(sid).issue||'').trim())anDraftSet(sid,{issue:''});
   qdRefresh(sid.slice(6));
   if(anNeedIssue(anCur(sid))){showToast('⚠️ '+anMyName()+' — write the problem for '+(sid.indexOf('-FP-')>0?'FP':'QA')+' task '+sid.slice(6)+', then press Enter or Save');const i=document.querySelector('.an-iss[data-id="'+sid+'"]');if(i)i.focus();}
@@ -6436,8 +6441,9 @@ function qdCommit(key){
   for(const id of dirty){const v=anCur(id);if(!anIssueOn(v))v.issue='';if(anNeedIssue(v)){anBigAlert(id);return false;}}
   dirty.forEach(id=>{
     const v=anCur(id),l=anLog[id];
-    const e={id:id,lr:v.lr||'',qr:'',issue:anIssueOn(v)?String(v.issue||'').trim():'',analyst:(l&&l.analyst&&anIsSV()?l.analyst:anMyName()),date:((l&&(extractDate(l.ts)||extractDate(l.date)))||anYmd(new Date())),ts:(l&&l.ts)||'',rid:anNewRid()};
-    anLog[id]={analyst:e.analyst,lr:e.lr,qr:'',issue:e.issue,date:e.date,ts:e.ts||''};
+    const e={id:id,lr:v.lr||'',qr:v.qr||'',issue:anIssueOn(v)?String(v.issue||'').trim():'',analyst:(l&&l.analyst&&anIsSV()?l.analyst:anMyName()),date:((l&&(extractDate(l.ts)||extractDate(l.date)))||anYmd(new Date())),ts:(l&&l.ts)||'',rid:anNewRid()};
+    {const sd=id.split('-')[1],it=qdMap[key],rid=it?(sd==='FP'?it.fp:it.qa):'',db=qdDb(rid);e.qd={side:sd,realId:rid||'',actualId:key,labeler:db?db.lab:((it&&(sd==='FP'?it.aEmail:it.eEmail))||''),qtc:db?db.qc:''};}
+    anLog[id]={analyst:e.analyst,lr:e.lr,qr:e.qr,issue:e.issue,date:e.date,ts:e.ts||''};
     anMineAdd(id);delete anDraft[id];anFailed.delete(id);
     anPending[id]=e;anPendSave();anRecent[id]={e:anLog[id],ts:Date.now()};qdLog[id]=anLog[id];
   });
@@ -6446,7 +6452,7 @@ function qdCommit(key){
 }
 function qdCopy(key,btn){
   const it=qdMap[key];if(!it)return;
-  const part=(side,id,em)=>{const d=qdDb(id)||{},l=anLog[qdSid(side,key)]||{};return [side+' task: '+(id||'-')+(em?' · '+em:''),'Submitted by: '+(d.lab||'-')+' · QTC: '+(d.qc||'-'),'Submit: '+(d.sub||'-')+' · Review: '+(d.rev||'-'),'Rate: '+(l.lr||'-')+(l.issue?' · Problem: '+l.issue:'')].join('\n');};
+  const part=(side,id,em)=>{const d=qdDb(id)||{},l=anLog[qdSid(side,key)]||{};return [side+' task: '+(id||'-')+(em?' · '+em:''),'Submitted by: '+(d.lab||'-')+' · QTC: '+(d.qc||'-'),'Submit: '+(d.sub||'-')+' · Review: '+(d.rev||'-'),'Labeler rate: '+(l.lr||'-')+' · QTC rate: '+(l.qr||'-')+(l.issue?' · Problem: '+l.issue:'')].join('\n');};
   const txt=['Actual ID (FP): '+it.fp+(it.url?'\n'+it.url:''),'Actual date (FP): '+(extractDate(it.aDate)||it.aDate||'-'),'Expected date (QA): '+(extractDate(it.eDate)||it.eDate||'-'),'',part('FP',it.fp,it.aEmail),'',part('QA',it.qa,it.eEmail)].join('\n');
   const done=()=>{if(btn){btn.classList.add('done');setTimeout(()=>btn.classList.remove('done'),1200);}showToast('Copied');};
   try{navigator.clipboard.writeText(txt).then(done,()=>showToast('Copy failed'));}catch(_){showToast('Copy failed');}
