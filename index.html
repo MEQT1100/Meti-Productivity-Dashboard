@@ -5486,6 +5486,23 @@ textarea.an-iss{resize:none;overflow:hidden;line-height:1.5;min-height:36px;box-
 .an-shake{animation:anShake .45s}
 @keyframes anPop{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}
 @keyframes anShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+.qd-card{margin:0 12px 14px;border:1px solid var(--border-light);border-radius:14px;padding:12px 14px}
+.qd-met{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.qd-m{flex:1 1 120px;background:var(--elevated);border-radius:10px;padding:7px 10px}
+.qd-m small{display:block;font-size:.66rem;color:var(--muted)}
+.qd-m b{font-size:.86rem}
+.qd-m a{color:var(--info);text-decoration:none}
+.qd-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.qd-col{border:1px solid var(--border-light);border-radius:12px;padding:10px 12px;min-width:0}
+.qd-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:.84rem;margin-bottom:6px}
+.qd-id{font-weight:500;font-size:.7rem;color:var(--muted)}
+.qd-kv{display:grid;grid-template-columns:96px 1fr;gap:3px 8px;font-size:.76rem;margin:0}
+.qd-kv dt{color:var(--muted)}
+.qd-kv dd{margin:0;overflow-wrap:anywhere}
+.qd-sub{font-size:.66rem;color:var(--muted);margin:9px 0 5px}
+.qd-col .an-iss{display:block;width:100%;box-sizing:border-box;margin-top:8px}
+.qd-by{margin-top:8px;min-height:20px}
+.qd-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
 .an-note{margin:0 24px 12px;padding:10px 14px;border-radius:12px;background:var(--elevated);font-size:.74rem;color:var(--muted)}
 </style>
 <style id="ux-polish">
@@ -5548,12 +5565,12 @@ function anMore(){   // append the next rows only (no full re-render)
 }
 function anUpdSaveAll(){
   const b=document.getElementById('anSaveAll');if(!b)return;
-  const n=Object.keys(anDraft).filter(id=>anIsDirty(id)&&!anLocked(id)).length;
+  const n=Object.keys(anDraft).filter(id=>!/^QD-/.test(id)&&anIsDirty(id)&&!anLocked(id)).length;
   b.disabled=!n;b.classList.toggle('on',!!n);b.textContent='💾 Save all'+(n?' ('+n+')':'');
 }
 function anSaveAll(){
   if(!anAllowed())return;
-  const ids=Object.keys(anDraft).filter(id=>anIsDirty(id)&&!anLocked(id));
+  const ids=Object.keys(anDraft).filter(id=>!/^QD-/.test(id)&&anIsDirty(id)&&!anLocked(id));
   if(!ids.length){showToast('Nothing to save');return;}
   const need=[];let saved=0;
   ids.forEach(id=>{
@@ -5729,6 +5746,7 @@ function anBtn(id){
 }
 function anBtnHtml(id){const b=anBtn(id);return `<button class="an-save ${b.c}" data-id="${esc(id)}" title="${b.tip}"${b.d?' disabled':''} onclick="anCommit('${jq(id)}')">${b.t}</button>`;}
 function anMark(id){
+  if(id&&String(id).indexOf('QD-')===0){qdMark(id);return;}
   const row=document.querySelector('.an-row[data-id="'+id+'"]');if(!row)return;
   const b=anBtn(id),btn=row.querySelector('.an-save'),inp=row.querySelector('.an-iss');
   row.classList.toggle('an-dirty',anIsDirty(id));
@@ -5810,7 +5828,7 @@ async function anSend(e){
   for(let i=0;i<3;i++){
     if(i>0&&await anInSheet(e))return{ok:true};     // retrying after a lost answer: look first
     try{
-      const _t0=Date.now();const r=await anFetch(ANALYSIS_API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},cache:'no-store',body:JSON.stringify({action:'rate',email:anMe(),token:getAuthToken(),taskId:e.id,analyst:e.analyst,labelerRating:e.lr,qcRating:e.qr,issue:e.issue||'',date:e.date,reqId:e.rid})});
+      const _t0=Date.now();if(/^QD-/.test(e.id)&&!QD_API_URL)return{ok:false,error:'QD_API_URL is empty'};const r=await anFetch(/^QD-/.test(e.id)?QD_API_URL:ANALYSIS_API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},cache:'no-store',body:JSON.stringify({action:'rate',email:anMe(),token:getAuthToken(),taskId:e.id,analyst:e.analyst,labelerRating:e.lr,qcRating:e.qr,issue:e.issue||'',date:e.date,reqId:e.rid})});
       const j=await r.json();console.log('Analysis save of '+e.id+' answered in '+(Date.now()-_t0)+' ms');
       if(j&&j.ok)return{ok:true};
       err=(j&&j.error)||'server error';
@@ -5890,7 +5908,7 @@ async function anFlushRun(){   // background upload queue
   if(anFlushing||!anAllowed())return;
   if(!ANALYSIS_API_URL){anPending={};anPendSave();return;}
   anFlushing=true;_anFlushStart=Date.now();let bad=false,stop=false;
-  try{anPendReload();const ids=Object.keys(anPending).slice(0,40);if(ids.length>=1&&!window._anNoBatch)await anSendBatch(ids);}catch(_){}
+  try{anPendReload();const ids=Object.keys(anPending).filter(k=>!/^QD-/.test(k)).slice(0,40);if(ids.length>=1&&!window._anNoBatch)await anSendBatch(ids);}catch(_){}
   const busy=new Set(),CONC=3;   /* 5 uploads at the same time instead of one-by-one: 8 tasks take ~1-2 rounds instead of 8 */
   const worker=async()=>{
     for(let g=0;g<1000&&!stop;g++){
@@ -5916,6 +5934,7 @@ async function anFlushRun(){   // background upload queue
 }
 /* re-read the sheet (so a row deleted from the sheet goes back to "not rated"), keeping anything not uploaded yet */
 function anFinishLoad(cb){
+  try{qdMergeLog();}catch(_){}
   {const _ix={};anLogRows.forEach((r,i)=>{_ix[r.id]=i;});
    Object.keys(anStaged).forEach(id=>{const en=anStaged[id];anLog[id]=en;const row=Object.assign({id},en);if(_ix[id]!==undefined)anLogRows[_ix[id]]=row;else anLogRows.push(row);});}
   Object.keys(anPending).forEach(id=>{const e=anPending[id];anLog[id]={analyst:e.analyst,lr:e.lr,qr:e.qr,issue:e.issue,date:e.date,ts:e.ts||''};});
@@ -6098,6 +6117,7 @@ function renderAnalysis(mc){
     }catch(_){}
   }
   if(!anLogLoaded){mc.innerHTML='<div class="loader"><span class="ltxt">Loading analysis…</span></div>';anLoadLog(()=>{if(activeLoc==='__analysis__')renderAnalysis(mc);});return;}
+  if(anSec==='qd'){renderQD(mc);return;}
   const all=anTasks();anAllCache=all;anRepC=null;_anList=[];const tasks=anFiltered(all);let body='',meta='';
   const note=ANALYSIS_API_URL?'':'<div class="an-note">⚠ ANALYSIS_API_URL is empty — ratings are saved in this browser only. Deploy analysis_script.gs and paste its URL to share them.</div>';
   const _sc=mc.querySelector('.tbl-w'),_st=_sc?_sc.scrollTop:0,_wy=window.scrollY;
@@ -6126,7 +6146,7 @@ function renderAnalysis(mc){
     const tf=!!(anF.lab.size||anF.qc.size||anF.type.size||anF.pass.size||anF.shift||anF.mine||anF.q||anF.status);
     let doneN=0,orphan=0;const per={};const days={};
     const _rows=anLogRows.slice(),_seen=new Set(anLogRows.map(r=>r.id));Object.keys(anLog).forEach(id=>{if(!_seen.has(id))_rows.push(Object.assign({id},anLog[id]));});   // + anything just saved that the sheet read hasn't returned yet
-    _rows.forEach(l=>{const id=l.id,t=tById[id];
+    _rows.forEach(l=>{const id=l.id,t=tById[id];if(/^QD-/.test(id))return;
       if(t?!okIds.has(id):tf)return;
       const d=String(extractDate(l.ts)||extractDate(l.date)||(t&&t.day)||'').trim();   // first-save day (column A) wins: re-saving/editing an old task must not move it to today
       if(anF.from&&d<anF.from)return;if(anF.to&&d>anF.to)return;
@@ -6148,11 +6168,188 @@ function renderAnalysis(mc){
     meta=iss.length+' issues';
     body=`<div class="an-bar">${anRange()}${anDD('analyst','🧑‍💻 Analyst',_anOpts)}${anDD('qc','🏷 QTC',_qcOpts)}${(anF.analyst.size||anF.qc.size)?'<button class="preset" onclick="anF.analyst.clear();anF.qc.clear();anDone()">✕ Clear filters</button>':''}</div>`+`<div class="tbl-w" style="max-height:620px"><table class="an-t"><tr><th>Task</th><th>Time</th><th>Labeler</th><th>QTC</th><th>Type</th><th>Analyst</th><th>Issue / Problem</th></tr>`+iss.map(t=>`<tr><td>${anLnk(t)}</td><td>${t.ts}</td><td>${esc(t.lab)}</td><td>${esc(t.qc)}</td><td>${t.type}</td><td>${esc(anLog[t.id].analyst||'')}</td><td style="white-space:normal">${esc(anLog[t.id].issue)}</td></tr>`).join('')+'</table></div>';
   }
-  mc.innerHTML=`<div class="an-wrap"><div id="anSyncBar" class="an-sync" style="display:none"></div><div class="sec" style="overflow:visible!important"><div class="sec-hd"><div class="sec-t">🔎 Analysis</div><div class="sec-m">${meta}</div></div>${anTabs()}${note}${body}</div></div>`;
+  mc.innerHTML=`<div class="an-wrap"><div id="anSyncBar" class="an-sync" style="display:none"></div><div class="sec" style="overflow:visible!important"><div class="sec-hd"><div class="sec-t">🔎 Analysis</div><div class="sec-m">${meta}</div></div>${anSecBar()}${anTabs()}${note}${body}</div></div>`;
   const _n=mc.querySelector('.tbl-w');if(_n)_n.scrollTop=_st;window.scrollTo(0,_wy);anUpdSaveAll();anUpdBanner();
   const _nl=_alSt>0?mc.querySelector('.an-list'):null;
   if(_nl){_nl.scrollTop=_alSt;const fix=()=>{if(!_anc||!_nl.isConnected)return;const e=Array.prototype.find.call(_nl.children,x=>x.dataset.id===_anc.id);if(e)_nl.scrollTop+=e.getBoundingClientRect().top-_nl.getBoundingClientRect().top-_anc.off;};fix();requestAnimationFrame(()=>requestAnimationFrame(fix));}
 }
+
+/* ===== Analysis > Quality dashboard section (FP + QA rated separately; data from the "Analysis From QualityDashboard" sheet, tab Export) ===== */
+const QD_SHEET_ID='1B_zWCwwaT8Lr8VuEPElmLshjLq5xZXDWcPfOxVIsH2Q',QD_SHEET_NAME='Export',QD_LOG_SHEET='Analysis Log';
+const QD_API_URL='https://script.google.com/macros/s/AKfycbzhga9xZg1JBd92-L0WrAGCjkEjIRaaUekIdsXMsDGsU5QmhxvoaUBQZxkRX1D65MpX/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
+let qdLog={};
+let anSec=(()=>{try{return localStorage.getItem('an_sec')==='qd'?'qd':'db';}catch(_){return 'db';}})();
+let qdRows=[],qdMap={},qdLoaded=false,qdLoading=false,qdErr='',qdT=0,qdLimit=60,qdF={from:'',to:'',q:'',status:'',analyst:''};
+function anSetSec(s){anSec=s;try{localStorage.setItem('an_sec',s);}catch(_){}_anFresh=true;renderAnalysis(document.getElementById('mainContent'));}
+function anSecBar(){return `<div class="an-bar" style="padding-bottom:6px"><button class="preset${anSec==='db'?' on':''}" onclick="anSetSec('db')">🗄 Database analysis</button><button class="preset${anSec==='qd'?' on':''}" onclick="anSetSec('qd')">🎯 Quality dashboard analysis</button></div>`;}
+const qdEm=v=>/^[-\u2010-\u2015]+$/.test(String(v||'').trim())?'Another Vendor':v;   // an email cell holding only "-" means the task was done by another vendor
+const qdDig=s=>String(s==null?'':s).replace(/[^\d]/g,'');
+function qdLoad(force,cb){
+  if(qdLoading)return;
+  if(!force&&qdLoaded&&Date.now()-qdT<300000){cb&&cb();return;}
+  qdLoading=true;qdErr='';
+  fetch(`https://docs.google.com/spreadsheets/d/${QD_SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(QD_SHEET_NAME)}&_=${Date.now()}`,{cache:'no-store'})
+   .then(r=>r.ok?r.text():Promise.reject(new Error('HTTP '+r.status+' — is the sheet shared as "Anyone with the link: Viewer"?')))
+   .then(t=>{
+     const rows=parseCSV(t).filter(r=>r&&r.length&&!(r.length===1&&!String(r[0]||'').trim()));
+     const h=(rows[0]||[]).map(x=>String(x||'').trim().toLowerCase()),ix=n=>h.indexOf(n);
+     if(ix('actual id')<0&&ix('challenge task url')<0)throw new Error('"Actual ID" column not found in the Export tab');
+     const C={aid:ix('actual id'),ae:ix('actual email'),ad:ix('actual date'),ee:ix('expected email'),ed:ix('expected date'),ct:ix('challenge task url'),gu:ix('gulp diff url'),ar:ix('artifacts'),at:ix('attribute'),tv:ix('tva f1'),ta:ix('total accuracy')};
+     const g=(r,i)=>i>=0&&r[i]!=null?String(r[i]).trim():'';
+     const m=new Map();
+     rows.slice(1).forEach(r=>{
+       const ct=g(r,C.ct),gu=g(r,C.gu),urls=ct+' '+gu;
+       let fp=qdDig(g(r,C.aid));const m1=urls.match(/expected_url=[^\s&]*?\/task\/(\d+)/);if(!fp&&m1)fp=m1[1];
+       if(!fp)return;
+       /* the GULP Diff link holds BOTH task ids: .../id/<A>/...expected_url=/api/v1/task/<B>/output — the one that is not the FP (Actual ID) is the QA task */
+       const cand=[];[gu,ct].forEach(u=>{let x=u.match(/\/id\/(\d+)/);if(x)cand.push(x[1]);x=u.match(/expected_url=[^\s&]*?\/task\/(\d+)/);if(x)cand.push(x[1]);});
+       const qa=cand.find(x=>x&&x!==fp)||'';
+       m.set(fp,{key:fp,fp,qa,aEmail:qdEm(g(r,C.ae)),eEmail:qdEm(g(r,C.ee)),aDate:g(r,C.ad),eDate:g(r,C.ed),url:gu||ct,art:g(r,C.ar),attr:g(r,C.at),tva:g(r,C.tv),acc:g(r,C.ta)});
+     });
+     qdRows=Array.from(m.values());qdMap={};qdRows.forEach(it=>{qdMap[it.key]=it;});
+     qdLoadLog(()=>{qdLoaded=true;qdT=Date.now();qdLoading=false;cb&&cb();});
+   }).catch(e=>{qdLoading=false;qdErr=(e&&e.message)||'could not read the sheet';cb&&cb();});
+}
+function qdMergeLog(){
+  Object.keys(anLog).forEach(id=>{if(/^QD-/.test(id))delete anLog[id];});
+  Object.keys(qdLog).forEach(id=>{anLog[id]=qdLog[id];});
+  Object.keys(anPending).forEach(id=>{if(/^QD-/.test(id)){const e=anPending[id];anLog[id]={analyst:e.analyst,lr:e.lr,qr:'',issue:e.issue,date:e.date,ts:e.ts||''};}});
+}
+/* the Quality ratings live in the "Analysis Log" tab of the Quality sheet (separate from the Database one) */
+function qdLoadLog(cb){
+  const done=()=>{try{qdMergeLog();}catch(_){}cb&&cb();};
+  fetch(`https://docs.google.com/spreadsheets/d/${QD_SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(QD_LOG_SHEET)}&_=${Date.now()}`,{cache:'no-store'})
+   .then(r=>r.ok?r.text():Promise.reject()).then(t=>{
+     const rows=parseCSV(t).filter(r=>r&&r.length),n={};
+     const h=(rows[0]||[]).map(x=>String(x||'').trim().toLowerCase()),ix=k=>h.indexOf(k);
+     if(ix('task id')>=0){const tsI=ix('timestamp');
+       rows.slice(1).forEach(r=>{const id=String(r[ix('task id')]||'').trim();if(!/^QD-/.test(id))return;
+         n[id]={analyst:r[ix('analyst')]||'',lr:r[ix('labeler rating')]||'',qr:'',issue:String(r[ix('issue')]||'').trim(),date:r[ix('analysis date')]||'',ts:tsI>=0?(r[tsI]||''):''};});}
+     qdLog=n;
+     const now=Date.now();   // just saved but the sheet read has not caught up yet → keep it
+     Object.keys(anRecent).forEach(id=>{if(/^QD-/.test(id)&&now-anRecent[id].ts<120000){const x=qdLog[id],r=anRecent[id].e;if(!x||['lr','issue'].some(k=>String(x[k]||'')!==String(r[k]||'')))qdLog[id]=r;}});
+     done();
+   }).catch(done);
+}
+let _qdRevC=-2,_qdRevN=-1;
+function qdRevCol(){try{if(_qdRevN!==hdrs.length){_qdRevN=hdrs.length;_qdRevC=hdrs.findIndex(x=>/(qtc|qc|review)/i.test(x)&&/(time|date|at)\b/i.test(x)&&!/name/i.test(x));}}catch(_){_qdRevC=-1;}return _qdRevC;}
+function qdDb(id){
+  if(!id)return null;
+  try{anTasks();const t=anById(id);if(!t)return null;const hi=qdRevCol();
+    return{lab:t.lab||'—',qc:(t.qc||'—')+(t.qshift?' ('+t.qshift+')':''),sub:t.time?fmt12(new Date(t.time)):'—',rev:hi>=0&&t.r[hi]?fmtDT(t.r[hi]):'—'};}catch(_){return null;}
+}
+function qdSet(k,v){qdLimit=60;qdF[k]=v;renderAnalysis(document.getElementById('mainContent'));}
+function qdMore(){qdLimit+=60;renderAnalysis(document.getElementById('mainContent'));}
+function qdReload(){qdT=0;qdLoaded=false;qdErr='';anLogLoaded=false;renderAnalysis(document.getElementById('mainContent'));}
+function qdSid(side,key){return 'QD-'+side+'-'+key;}
+function qdFiltered(){
+  const f=qdF,q=f.q.trim().toLowerCase();
+  return qdRows.filter(it=>{
+    const d=extractDate(it.aDate)||'';
+    if(f.from&&d<f.from)return false;if(f.to&&d>f.to)return false;
+    const a=['FP','QA'].map(x=>anLog[qdSid(x,it.key)]).filter(Boolean);
+    if(f.status==='Not analyzed'&&a.length)return false;
+    if(f.status==='Analyzed'&&!a.length)return false;
+    if(f.status==='Has issue'&&!a.some(x=>x.issue))return false;
+    if(f.analyst&&!a.some(x=>x.analyst===f.analyst))return false;
+    if(q){const d1=qdDb(it.fp)||{},d2=qdDb(it.qa)||{};const hay=[it.fp,it.qa,it.aEmail,it.eEmail,d1.lab,d1.qc,d2.lab,d2.qc].join(' ').toLowerCase();if(hay.indexOf(q)<0)return false;}
+    return true;
+  }).sort((a,b)=>(extractDate(b.aDate)||'').localeCompare(extractDate(a.aDate)||''));
+}
+function qdRb(sid,k,cur,lock){return `<button class="an-rb ${k[0].toLowerCase()}${cur===k?' on':''}"${lock?' disabled style="opacity:.45;cursor:not-allowed"':''} onclick="qdRate('${sid}','${k}')">${k}</button>`;}
+function qdSide(it,side){
+  const fp=side==='FP',id=fp?it.fp:it.qa,sid=qdSid(side,it.key),db=qdDb(id),v=anCur(sid),lock=anLocked(sid),l=anLog[sid]||{},need=anNeedIssue(v),on=anIssueOn(v);
+  const em=fp?it.aEmail:it.eEmail;
+  const by=l.analyst?`<span class="an-by${anNorm(l.analyst)===anNorm(anMyName())?' me':''}" title="Analyzed by ${esc(l.analyst)}">✔ ${esc(l.analyst)}</span><small style="display:inline;margin-left:6px">${esc(fmtDT(l.ts)||l.date||'')}</small>`:'<small style="display:inline">Not analyzed</small>';
+  return `<div class="qd-col"><div class="qd-h"><span>${fp?'FP (Actual)':'QA (Expected)'}</span><span class="qd-id">${id?'task '+esc(id):'task id not found'}</span></div>
+  <dl class="qd-kv"><dt>${fp?'Actual':'Expected'} email</dt><dd>${esc(em||'—')}</dd><dt>${fp?'Actual':'Expected'} date</dt><dd>${esc(extractDate(fp?it.aDate:it.eDate)||(fp?it.aDate:it.eDate)||'—')}</dd></dl>
+  <div class="qd-sub">From Database${id&&!db?' — task not found':''}</div>
+  <dl class="qd-kv"><dt>Submitted by</dt><dd>${esc(db?db.lab:'—')}</dd><dt>QTC reviewed</dt><dd>${esc(db?db.qc:'—')}</dd><dt>Submit date</dt><dd>${esc(db?db.sub:'—')}</dd><dt>Review date</dt><dd>${esc(db?db.rev:'—')}</dd></dl>
+  <div class="qd-sub">${fp?'FP':'QA'} rate</div>
+  <span class="an-rg">${RATES.map(k=>qdRb(sid,k,v.lr,lock)).join('')}</span>
+  <textarea rows="1" class="an-iss${need?' an-need':''}" data-id="${esc(sid)}"${on?'':' style="display:none"'}${lock?' disabled':''} placeholder="${need?'Required — write the problem…':'Write the problem… (Enter to save)'}" oninput="qdTyping('${sid}',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();qdCommit('${jq(it.key)}')}">${esc(v.issue||'')}</textarea>
+  <div class="qd-by">${by}</div></div>`;
+}
+function qdBtnState(key){
+  const s=['FP','QA'].map(x=>qdSid(x,key));
+  if(s.some(i=>anIsDirty(i)&&!anLocked(i)))return{t:'💾 Save both',c:'on',d:false};
+  if(s.some(i=>anFailed.has(i)&&anPending[i]))return{t:'⚠ Retry',c:'fail',d:false};
+  if(s.some(i=>anLog[i]))return{t:'✓ Saved',c:'ok'+(s.some(i=>anPending[i])?' syncing':''),d:true};
+  return{t:'💾 Save both',c:'',d:true};
+}
+function qdCardHtml(it){
+  const b=qdBtnState(it.key),url=safeUrl(it.url),n=qNum;
+  const met=(l,x)=>`<div class="qd-m"><small>${l}</small><b>${x}</b></div>`;
+  return `<div class="qd-card" data-k="${esc(it.key)}"><div class="qd-met">${met('Actual ID (FP task)',url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(it.fp)} ↗</a>`:esc(it.fp))}${met('Artifacts',isNaN(n(it.art))?esc(it.art||'—'):qFmt(n(it.art)))}${met('Attribute',qFmt(n(it.attr)))}${met('TVA F1',qFmt(n(it.tva)))}${met('Total accuracy',qFmt(n(it.acc)))}</div>
+  <div class="qd-cols">${qdSide(it,'FP')}${qdSide(it,'QA')}</div>
+  <div class="qd-foot"><button class="an-copy" type="button" onclick="qdCopy('${jq(it.key)}',this)">📋 Copy</button><button class="an-save ${b.c}" type="button"${b.d?' disabled':''} onclick="qdCommit('${jq(it.key)}')">${b.t}</button></div></div>`;
+}
+function qdRefresh(key){const el=document.querySelector('.qd-card[data-k="'+key+'"]'),it=qdMap[key];if(!el||!it)return;const tmp=document.createElement('div');tmp.innerHTML=qdCardHtml(it);el.replaceWith(tmp.firstElementChild);}
+function qdMark(id){
+  const key=id.slice(6),card=document.querySelector('.qd-card[data-k="'+key+'"]');if(!card)return;
+  const b=qdBtnState(key),btn=card.querySelector('.an-save');
+  if(btn){btn.className='an-save '+b.c;btn.disabled=b.d;btn.textContent=b.t;}
+  const ta=card.querySelector('.an-iss[data-id="'+id+'"]');if(ta)ta.classList.toggle('an-need',anNeedIssue(anCur(id)));
+}
+function qdTyping(sid,val){anDraftSet(sid,{issue:val});qdMark(sid);}
+function qdRate(sid,k){
+  if(!anAllowed()||anLocked(sid))return;
+  anWarm();
+  const was=anCur(sid).lr;
+  anDraftSet(sid,{lr:was===k?'':k});
+  if(!anIssueOn(anCur(sid))&&String(anCur(sid).issue||'').trim())anDraftSet(sid,{issue:''});
+  qdRefresh(sid.slice(6));
+  if(anNeedIssue(anCur(sid))){showToast('⚠️ '+anMyName()+' — write the problem for '+(sid.indexOf('-FP-')>0?'FP':'QA')+' task '+sid.slice(6)+', then press Enter or Save');const i=document.querySelector('.an-iss[data-id="'+sid+'"]');if(i)i.focus();}
+}
+function qdCommit(key){
+  anWarm();if(!anAllowed())return;
+  if(!QD_API_URL){showToast('⚠️ QD_API_URL is empty — deploy qd_analysis_script.gs and paste its URL in index.html');return;}
+  const ids=['FP','QA'].map(x=>qdSid(x,key)),dirty=ids.filter(i=>anIsDirty(i)&&!anLocked(i));
+  if(!dirty.length){let r=false;ids.forEach(i=>{if(anPending[i]){anFailed.delete(i);r=true;}});if(r){qdRefresh(key);anFlush();}else showToast('Nothing to save for task '+key);return;}
+  for(const id of dirty){const v=anCur(id);if(!anIssueOn(v))v.issue='';if(anNeedIssue(v)){anBigAlert(id);return;}}
+  dirty.forEach(id=>{
+    const v=anCur(id),l=anLog[id];
+    const e={id:id,lr:v.lr||'',qr:'',issue:anIssueOn(v)?String(v.issue||'').trim():'',analyst:(l&&l.analyst&&anIsSV()?l.analyst:anMyName()),date:((l&&(extractDate(l.ts)||extractDate(l.date)))||anYmd(new Date())),ts:(l&&l.ts)||'',rid:anNewRid()};
+    anLog[id]={analyst:e.analyst,lr:e.lr,qr:'',issue:e.issue,date:e.date,ts:e.ts||''};
+    anMineAdd(id);delete anDraft[id];anFailed.delete(id);
+    anPending[id]=e;anPendSave();anRecent[id]={e:anLog[id],ts:Date.now()};qdLog[id]=anLog[id];
+  });
+  try{localStorage.setItem('an_log',JSON.stringify(anLog));}catch(_){}
+  qdRefresh(key);anFlush();
+}
+function qdCopy(key,btn){
+  const it=qdMap[key];if(!it)return;
+  const part=(side,id,em)=>{const d=qdDb(id)||{},l=anLog[qdSid(side,key)]||{};return [side+' task: '+(id||'-')+(em?' · '+em:''),'Submitted by: '+(d.lab||'-')+' · QTC: '+(d.qc||'-'),'Submit: '+(d.sub||'-')+' · Review: '+(d.rev||'-'),'Rate: '+(l.lr||'-')+(l.issue?' · Problem: '+l.issue:'')].join('\n');};
+  const txt=['Actual ID (FP): '+it.fp+(it.url?'\n'+it.url:''),'Actual date (FP): '+(extractDate(it.aDate)||it.aDate||'-'),'Expected date (QA): '+(extractDate(it.eDate)||it.eDate||'-'),'',part('FP',it.fp,it.aEmail),'',part('QA',it.qa,it.eEmail)].join('\n');
+  const done=()=>{if(btn){btn.classList.add('done');setTimeout(()=>btn.classList.remove('done'),1200);}showToast('Copied');};
+  try{navigator.clipboard.writeText(txt).then(done,()=>showToast('Copy failed'));}catch(_){showToast('Copy failed');}
+}
+function renderQD(mc){
+  const wrap=(meta,body)=>{mc.innerHTML=`<div class="an-wrap"><div id="anSyncBar" class="an-sync" style="display:none"></div><div class="sec" style="overflow:visible!important"><div class="sec-hd"><div class="sec-t">🔎 Analysis</div><div class="sec-m">${meta}</div></div>${anSecBar()}${body}</div></div>`;anUpdSaveAll();anUpdBanner();};
+  const again=()=>{if(activeLoc==='__analysis__'&&anSec==='qd')renderQD(document.getElementById('mainContent'));};
+  if(!qdLoaded){
+    if(qdErr){wrap('',`<div class="an-note">⚠ Could not read the Quality sheet: ${esc(qdErr)}</div><div class="an-bar"><button class="preset" onclick="qdReload()">↻ Retry</button></div>`);return;}
+    wrap('','<div class="loader"><span class="ltxt">Loading Quality dashboard data…</span></div>');qdLoad(false,again);return;
+  }
+  qdLoad(false,null);
+  const _wy=window.scrollY;
+  anTasks();
+  const all=qdFiltered(),shown=all.slice(0,qdLimit);
+  const analysts={},cnt={};
+  qdRows.forEach(it=>['FP','QA'].forEach(s=>{const l=anLog[qdSid(s,it.key)];if(l&&l.analyst){analysts[l.analyst]=1;cnt[l.analyst]=(cnt[l.analyst]||0)+1;}}));
+  const an=Object.keys(analysts).sort();
+  const dd=`<select onchange="qdSet('analyst',this.value)"><option value="">🧑‍💻 All analysts</option>${an.map(a=>`<option value="${esc(a)}"${qdF.analyst===a?' selected':''}>${esc(a)} (${cnt[a]})</option>`).join('')}</select>`;
+  const st=`<select onchange="qdSet('status',this.value)">${['','Not analyzed','Analyzed','Has issue'].map(v=>`<option value="${v}"${qdF.status===v?' selected':''}>${v||'Status: all'}</option>`).join('')}</select>`;
+  const clr=(qdF.from||qdF.to||qdF.q||qdF.status||qdF.analyst)?'<button class="preset" onclick="qdF={from:\'\',to:\'\',q:\'\',status:\'\',analyst:\'\'};qdLimit=60;renderAnalysis(document.getElementById(\'mainContent\'))">✕ Clear all</button>':'';
+  const body=`<div class="an-bar"><label>From</label><input type="date" value="${esc(qdF.from)}" onchange="qdSet('from',this.value)"><label>To</label><input type="date" value="${esc(qdF.to)}" onchange="qdSet('to',this.value)">${st}${dd}<input placeholder="Task id / email / name…" value="${esc(qdF.q)}" onchange="qdSet('q',this.value)">${clr}<button class="preset" title="Reload the Quality sheet and the ratings" onclick="qdReload()">↻</button></div>`
+   +(QD_API_URL?'':'<div class="an-note">⚠ QD_API_URL is empty — ratings cannot be saved yet. Deploy qd_analysis_script.gs and paste its URL in index.html.</div>')
+   +(an.length?`<div class="an-note">Analysts: ${an.map(a=>esc(a)+' <b>'+cnt[a]+'</b>').join(' · ')} <span style="opacity:.7">(FP + QA ratings)</span></div>`:'')
+   +shown.map(qdCardHtml).join('')+(shown.length?'':'<div class="an-note">No tasks match the filters</div>')
+   +(all.length>qdLimit?`<button class="an-more" type="button" onclick="qdMore()">Load more (${all.length-qdLimit} left)</button>`:'');
+  wrap(all.length+' tasks',body);window.scrollTo(0,_wy);
+}
+setInterval(()=>{if(activeLoc!=='__analysis__'||anSec!=='qd'||document.hidden||!qdLoaded||qdLoading||anFlushing)return;if(Object.keys(anDraft).some(anIsDirty))return;const s0=anSig();qdLoadLog(()=>{if(activeLoc==='__analysis__'&&anSec==='qd'&&anSig()!==s0&&!Object.keys(anDraft).some(anIsDirty))renderQD(document.getElementById('mainContent'));});},30000);
+setInterval(()=>{if(activeLoc!=='__analysis__'||anSec!=='qd'||document.hidden||!qdLoaded)return;if(Object.keys(anDraft).some(anIsDirty))return;qdLoad(true,()=>{if(activeLoc==='__analysis__'&&anSec==='qd'&&!Object.keys(anDraft).some(anIsDirty))renderQD(document.getElementById('mainContent'));});},300000);
 </script>
 
 <style id="gdock-css">
