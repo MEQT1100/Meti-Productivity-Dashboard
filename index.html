@@ -5492,7 +5492,12 @@ textarea.an-iss{resize:none;overflow:hidden;line-height:1.5;min-height:36px;box-
 .qd-d{font-size:.72rem;color:var(--muted)}
 .qd-ch{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 .qd-ch span{font-size:.68rem;padding:2px 8px;border-radius:999px;background:var(--elevated);color:var(--muted)}
-.qd-ch b{color:var(--text);font-weight:600}
+.qd-ch span{--c:var(--muted);color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 32%,transparent);font-weight:600}
+.qd-ch b{color:var(--c);font-weight:800}
+.qd-ch .qd-m-art{--c:var(--success)}
+.qd-ch .qd-m-attr{--c:var(--info)}
+.qd-ch .qd-m-tva{--c:var(--warning)}
+.qd-ch .qd-m-acc{--c:#a78bfa}
 .qd-ln{display:grid;grid-template-columns:30px minmax(0,1fr);gap:4px 10px;align-items:center;padding:7px 12px}
 .qd-ln+.qd-ln{border-top:1px solid var(--border-light)}
 .qd-tag{font-size:.68rem;font-weight:700;text-align:center;border-radius:8px;padding:2px 0;background:var(--elevated);color:var(--muted)}
@@ -6320,8 +6325,8 @@ function qdBtnState(key){
   return{t:'💾 Save both',c:'',d:true};
 }
 function qdCardHtml(it){
-  const b=qdBtnState(it.key),url=safeUrl(it.url),n=qNum,f=x=>isNaN(n(x))?esc(x||'—'):qFmt(n(x)),ch=(l,x)=>`<span>${l} <b>${x}</b></span>`,open=qdDet.has(it.key);
-  return `<div class="qd-card" data-k="${esc(it.key)}"><div class="qd-hd">${url?`<a class="qd-idl" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Open task ${esc(it.fp)}">🔗 Task Link</a>`:`<b class="qd-idl">${esc(it.fp)}</b>`}<span class="qd-d">${esc(extractDate(it.aDate)||it.aDate||'')}</span><div class="qd-ch">${ch('Art',f(it.art))}${ch('Attr',f(it.attr))}${ch('TVA',f(it.tva))}${ch('Acc',f(it.acc))}</div></div>${qdSide(it,'FP')}${qdSide(it,'QA')}<div class="qd-ft"><button class="qd-tg${open?' open':''}" type="button" onclick="qdToggleDet('${jq(it.key)}',this)">▾ Details</button><span class="qd-fb"><button class="an-copy" type="button" onclick="qdCopy('${jq(it.key)}',this)">📋 Copy</button><button class="an-save ${b.c}" type="button"${b.d?' disabled':''} onclick="qdCommit('${jq(it.key)}')">${b.t}</button></span></div>${open?qdDetHtml(it):''}</div>`;
+  const b=qdBtnState(it.key),url=safeUrl(it.url),n=qNum,f=x=>isNaN(n(x))?esc(x||'—'):qFmt(n(x)),ch=(c,l,x)=>`<span class="qd-m-${c}">${l} <b>${x}</b></span>`,open=qdDet.has(it.key);
+  return `<div class="qd-card" data-k="${esc(it.key)}"><div class="qd-hd">${url?`<a class="qd-idl" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Open task ${esc(it.fp)}">🔗 Task Link</a>`:`<b class="qd-idl">${esc(it.fp)}</b>`}<span class="qd-d">${esc(extractDate(it.aDate)||it.aDate||'')}</span><div class="qd-ch">${ch('art','Art',f(it.art))}${ch('attr','Attr',f(it.attr))}${ch('tva','TVA',f(it.tva))}${ch('acc','Acc',f(it.acc))}</div></div>${qdSide(it,'FP')}${qdSide(it,'QA')}<div class="qd-ft"><button class="qd-tg${open?' open':''}" type="button" onclick="qdToggleDet('${jq(it.key)}',this)">▾ Details</button><span class="qd-fb"><button class="an-copy" type="button" onclick="qdCopy('${jq(it.key)}',this)">📋 Copy</button><button class="an-save ${b.c}" type="button"${b.d?' disabled':''} onclick="qdCommit('${jq(it.key)}')">${b.t}</button></span></div>${open?qdDetHtml(it):''}</div>`;
 }
 let qdView='tasks',qdGroup='QC',qdDet=new Set();
 const qdSk=(s,k)=>(','+s+',').indexOf(','+k+',')>=0;
