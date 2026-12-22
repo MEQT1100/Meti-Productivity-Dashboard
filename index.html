@@ -5490,6 +5490,7 @@ textarea.an-iss{resize:none;overflow:hidden;line-height:1.5;min-height:36px;box-
 .qd-hd{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 12px;border-bottom:1px solid var(--border-light)}
 .qd-idl{font-weight:700;font-size:.84rem;color:var(--info);text-decoration:none}
 .qd-d{font-size:.72rem;color:var(--muted)}
+.qd-vd{font-size:.66rem;font-weight:700;padding:2px 9px;border-radius:999px;color:var(--warning);background:color-mix(in srgb,var(--warning) 14%,transparent);border:1px solid color-mix(in srgb,var(--warning) 32%,transparent)}
 .qd-ch{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 .qd-ch span{font-size:.68rem;padding:2px 8px;border-radius:999px;background:var(--elevated);color:var(--muted)}
 .qd-ch span{--c:var(--muted);color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 32%,transparent);font-weight:600}
@@ -6193,7 +6194,7 @@ const QD_SHEET_ID='1B_zWCwwaT8Lr8VuEPElmLshjLq5xZXDWcPfOxVIsH2Q',QD_SHEET_NAME='
 const QD_API_URL='https://script.google.com/macros/s/AKfycbyfBLvICgRSEys0GSdpfRedJznmqg7N4gCma199TOaWAf9NnnIR3mhB1bCE_XXpUeDe/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
 let qdLog={};
 let anSec=(()=>{try{return localStorage.getItem('an_sec')==='qd'?'qd':'db';}catch(_){return 'db';}})();
-let qdRows=[],qdMap={},qdLoaded=false,qdLoading=false,qdErr='',qdT=0,qdLimit=30,qdF={from:'',to:'',q:'',status:'',shift:'',mine:false,chart:'',lab:new Set(),qc:new Set(),type:new Set(),pass:new Set(),analyst:new Set()},qdOpen='',qdDirty=false;
+let qdRows=[],qdMap={},qdLoaded=false,qdLoading=false,qdErr='',qdT=0,qdLimit=30,qdF={from:'',to:'',q:'',status:'',shift:'',mine:false,chart:'',acc:{art:0,attr:0,tva:0,acc:0},sort:'',vendor:'',lab:new Set(),qc:new Set(),type:new Set(),pass:new Set(),analyst:new Set()},qdOpen='',qdDirty=false;
 function anSetSec(s){anSec=s;try{localStorage.setItem('an_sec',s);}catch(_){}_anFresh=true;renderAnalysis(document.getElementById('mainContent'));}
 function anSecBar(){return `<div class="an-bar" style="padding-bottom:6px"><button class="preset${anSec==='db'?' on':''}" onclick="anSetSec('db')">🗄 Database analysis</button><button class="preset${anSec==='qd'?' on':''}" onclick="anSetSec('qd')">🎯 Quality dashboard analysis</button></div>`;}
 const qdEm=v=>/^[-\u2010-\u2015]+$/.test(String(v||'').trim())?'Another Vendor':v;   // an email cell holding only "-" means the task was done by another vendor
@@ -6265,6 +6266,8 @@ function qdMatch(it,skip){
   if(!qdSk(skip,'date')){if(f.from&&d<f.from)return false;if(f.to&&d>f.to)return false;}
   for(const k of ['lab','qc','type','pass','analyst']){if(qdSk(skip,k)||!f[k].size)continue;if(!qdVals(it,k).some(v=>f[k].has(v)))return false;}
   if(f.shift&&!qdSk(skip,'shift')&&m.shift.indexOf(f.shift)<0)return false;
+  if(f.vendor&&!qdSk(skip,'vendor')){const vf=it.aEmail==='Another Vendor',vq=it.eEmail==='Another Vendor',o=f.vendor;
+    if(o==='Another Vendor (any)'&&!(vf||vq))return false;if(o==='Another Vendor: FP'&&!vf)return false;if(o==='Another Vendor: QA'&&!vq)return false;if(o==='Internal only'&&(vf||vq))return false;}
   const logs=['FP','QA'].map(s=>anLog[qdSid(s,it.key)]).filter(Boolean);
   if(f.status==='Not analyzed'&&logs.length)return false;
   if(f.status==='Analyzed'&&!logs.length)return false;
@@ -6274,7 +6277,26 @@ function qdMatch(it,skip){
   if(q){const d1=qdDb(it.fp)||{},d2=qdDb(it.qa)||{};if([it.fp,it.qa,it.aEmail,it.eEmail,d1.lab,d1.qc,d2.lab,d2.qc].join(' ').toLowerCase().indexOf(q)<0)return false;}
   return true;
 }
-function qdFiltered(){return qdRows.filter(it=>qdMatch(it,'')).sort((a,b)=>(extractDate(b.aDate)||'').localeCompare(extractDate(a.aDate)||''));}
+/* Another Vendor: an Actual/Expected email cell holding only "-" */
+const QD_VENDOR=['Another Vendor (any)','Another Vendor: FP','Another Vendor: QA','Internal only'];
+function qdVendorOpts(){const o=qdF.vendor;const r=QD_VENDOR.map(v=>{qdF.vendor=v;return {v,n:qdRows.filter(it=>qdMatch(it,'')).length};});qdF.vendor=o;return r;}
+/* accuracy filter + sort (Tasks view) */
+const QD_QM=[['art','Artifacts'],['attr','Attribute'],['tva','TVA F1'],['acc','Total accuracy']],QD_QT=[[0,'Any'],[70,'below 70%'],[80,'below 80%'],[90,'below 90%'],[95,'below 95%'],[99.95,'below 100%']];
+function qdQActive(){return QD_QM.filter(m=>qdF.acc[m[0]]>0).length;}
+function qdQual(){const n=qdQActive();
+  return `<div class="fg an-fg qd-fg" id="qdfg_qual"><div class="fchip${n?' has-sel':''}" onclick="qdTog('qual')">🎯 Quality${n?` <span class="chk-cnt">${n}</span>`:''} <span class="chk-arr">▾</span></div><div class="dpanel${qdOpen==='qual'?' open':''}" id="qddp_qual" style="min-width:290px;max-width:none"><div style="padding:12px;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center">${QD_QM.map(m=>`<label style="font-size:.76rem;color:var(--muted)">${m[1]}</label><select id="qdq_${m[0]}">${QD_QT.map(t=>`<option value="${t[0]}"${+qdF.acc[m[0]]===t[0]?' selected':''}>${t[1]}</option>`).join('')}</select>`).join('')}</div><div class="dp-foot"><button onclick="qdQClear()">✕ Clear</button><button onclick="qdQApply()">✓ Apply</button></div></div></div>`;}
+function qdQApply(){QD_QM.forEach(m=>{qdF.acc[m[0]]=+document.getElementById('qdq_'+m[0]).value||0;});qdDone();}
+function qdQClear(){QD_QM.forEach(m=>{qdF.acc[m[0]]=0;});qdDone();}
+const QD_SORT={'Oldest first':['date',1],'Total acc: lowest first':['acc',1],'Total acc: highest first':['acc',-1],'Attribute: lowest first':['attr',1],'TVA F1: lowest first':['tva',1],'Artifacts: lowest first':['art',1]};
+function qdPct(v){const n=qNum(v);return n===null?null:(n<=1?n*100:n);}
+function qdFiltered(){
+  const dt=x=>extractDate(x.aDate)||'',byDate=(a,b)=>dt(b).localeCompare(dt(a));
+  const out=qdRows.filter(it=>{if(!qdMatch(it,''))return false;for(const m of QD_QM){const th=qdF.acc[m[0]];if(th>0){const p=qdPct(it[m[0]]);if(p===null||p>=th)return false;}}return true;});
+  const S=QD_SORT[qdF.sort];
+  if(!S)return out.sort(byDate);
+  if(S[0]==='date')return out.sort((a,b)=>-byDate(a,b));
+  return out.sort((a,b)=>{const x=qdPct(a[S[0]]),y=qdPct(b[S[0]]);if(x===null&&y===null)return byDate(a,b);if(x===null)return 1;if(y===null)return -1;return ((x-y)*S[1])||byDate(a,b);});
+}
 /* dropdown counts follow the OTHER active filters (same as the Database analysis) */
 function qdCountX(key){
   const c={};qdRows.forEach(it=>{if(qdMatch(it,key))qdVals(it,key).forEach(v=>{c[v]=(c[v]||0)+1;});});
@@ -6293,7 +6315,7 @@ function qdPick(k,el,single){const v=el.dataset.v;
 function qdSrch(k,q){q=q.toLowerCase();document.querySelectorAll('#qddp_'+k+' .dp-item').forEach(x=>x.style.display=x.dataset.v.toLowerCase().includes(q)?'':'none');}
 function qdClear(k,single){if(single)qdF[k]='';else qdF[k].clear();qdDone();}
 function qdDone(){qdLimit=30;qdOpen='';qdDirty=false;renderAnalysis(document.getElementById('mainContent'));}
-function qdClearAll(){qdF={from:'',to:'',q:'',status:'',shift:'',mine:false,chart:'',lab:new Set(),qc:new Set(),type:new Set(),pass:new Set(),analyst:new Set()};qdDone();}
+function qdClearAll(){qdF={from:'',to:'',q:'',status:'',shift:'',mine:false,chart:'',acc:{art:0,attr:0,tva:0,acc:0},sort:qdF.sort,vendor:'',lab:new Set(),qc:new Set(),type:new Set(),pass:new Set(),analyst:new Set()};qdDone();}
 function qdPreset(k){const t=new Date(),y=new Date();y.setDate(t.getDate()-1);const r=k==='today'?[anYmd(t),anYmd(t)]:k==='yday'?[anYmd(y),anYmd(y)]:k==='week'?anWk(0):anWk(-1);
   if(qdF.from===r[0]&&qdF.to===r[1]){qdF.from=qdF.to='';}else{qdF.from=r[0];qdF.to=r[1];}qdDone();}
 function qdRange(){
@@ -6324,9 +6346,10 @@ function qdBtnState(key){
   if(s.some(i=>anLog[i]))return{t:'✓ Saved',c:'ok'+(s.some(i=>anPending[i])?' syncing':''),d:true};
   return{t:'💾 Save both',c:'',d:true};
 }
+function qdVendorBadge(it){const f=it.aEmail==='Another Vendor',q=it.eEmail==='Another Vendor';if(!f&&!q)return '';return `<span class="qd-vd" title="Done by another vendor">🏢 Another Vendor · ${f&&q?'FP + QA':f?'FP':'QA'}</span>`;}
 function qdCardHtml(it){
   const b=qdBtnState(it.key),url=safeUrl(it.url),n=qNum,f=x=>isNaN(n(x))?esc(x||'—'):qFmt(n(x)),ch=(c,l,x)=>`<span class="qd-m-${c}">${l} <b>${x}</b></span>`,open=qdDet.has(it.key);
-  return `<div class="qd-card" data-k="${esc(it.key)}"><div class="qd-hd">${url?`<a class="qd-idl" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Open task ${esc(it.fp)}">🔗 Task Link</a>`:`<b class="qd-idl">${esc(it.fp)}</b>`}<span class="qd-d">${esc(extractDate(it.aDate)||it.aDate||'')}</span><div class="qd-ch">${ch('art','Art',f(it.art))}${ch('attr','Attr',f(it.attr))}${ch('tva','TVA',f(it.tva))}${ch('acc','Acc',f(it.acc))}</div></div>${qdSide(it,'FP')}${qdSide(it,'QA')}<div class="qd-ft"><button class="qd-tg${open?' open':''}" type="button" onclick="qdToggleDet('${jq(it.key)}',this)">▾ Details</button><span class="qd-fb"><button class="an-copy" type="button" onclick="qdCopy('${jq(it.key)}',this)">📋 Copy</button><button class="an-save ${b.c}" type="button"${b.d?' disabled':''} onclick="qdCommit('${jq(it.key)}')">${b.t}</button></span></div>${open?qdDetHtml(it):''}</div>`;
+  return `<div class="qd-card" data-k="${esc(it.key)}"><div class="qd-hd">${url?`<a class="qd-idl" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Open task ${esc(it.fp)}">🔗 Task Link</a>`:`<b class="qd-idl">${esc(it.fp)}</b>`}<span class="qd-d">${esc(extractDate(it.aDate)||it.aDate||'')}</span>${qdVendorBadge(it)}<div class="qd-ch">${ch('art','Art',f(it.art))}${ch('attr','Attr',f(it.attr))}${ch('tva','TVA',f(it.tva))}${ch('acc','Acc',f(it.acc))}</div></div>${qdSide(it,'FP')}${qdSide(it,'QA')}<div class="qd-ft"><button class="qd-tg${open?' open':''}" type="button" onclick="qdToggleDet('${jq(it.key)}',this)">▾ Details</button><span class="qd-fb"><button class="an-copy" type="button" onclick="qdCopy('${jq(it.key)}',this)">📋 Copy</button><button class="an-save ${b.c}" type="button"${b.d?' disabled':''} onclick="qdCommit('${jq(it.key)}')">${b.t}</button></span></div>${open?qdDetHtml(it):''}</div>`;
 }
 let qdView='tasks',qdGroup='QC',qdDet=new Set();
 const qdSk=(s,k)=>(','+s+',').indexOf(','+k+',')>=0;
@@ -6348,7 +6371,7 @@ function qdEntries(skip){
 function qdRatingsHtml(){
   const ents=qdEntries('date,shift,analyst').filter(e=>qdInR(e.day)&&(!qdF.shift||(qdGroup==='QC'?e.qshift:e.shift)===qdF.shift));
   const rated=ents.filter(e=>e.rate),gl=qdGroup==='QC'?'QTC':'Labeler';
-  let body=`<div class="an-bar">${qdRange()}</div><div class="an-note" style="padding:0 16px 6px">📅 Rates are counted by <b>Analysis Date</b> (the day the task was rated)</div><div class="an-bar"><label>Group by</label><button class="preset${qdGroup==='QC'?' on':''}" onclick="qdGroup='QC';qdSetView('ratings')">QTC</button><button class="preset${qdGroup==='Labeler'?' on':''}" onclick="qdGroup='Labeler';qdSetView('ratings')">Labeler</button><label>Shift</label>${['','M','N','ON'].map(v=>`<button class="preset${qdF.shift===v?' on':''}" onclick="qdSet('shift','${v}')">${v||'All'}</button>`).join('')}<button class="btn" onclick="qdShot(this)">📸 Screenshot</button></div>`;
+  let body=`<div class="an-bar">${qdRange()}${qdDD('vendor','🏢 Vendor',qdVendorOpts(),true)}</div><div class="an-note" style="padding:0 16px 6px">📅 Rates are counted by <b>Analysis Date</b> (the day the task was rated)</div><div class="an-bar"><label>Group by</label><button class="preset${qdGroup==='QC'?' on':''}" onclick="qdGroup='QC';qdSetView('ratings')">QTC</button><button class="preset${qdGroup==='Labeler'?' on':''}" onclick="qdGroup='Labeler';qdSetView('ratings')">Labeler</button><label>Shift</label>${['','M','N','ON'].map(v=>`<button class="preset${qdF.shift===v?' on':''}" onclick="qdSet('shift','${v}')">${v||'All'}</button>`).join('')}<button class="btn" onclick="qdShot(this)">📸 Screenshot</button></div>`;
   body+='<div id="anRatingsBox">'+anLegend();
   {
     const title='All tasks (FP + QA)',g={};rated.forEach(e=>{const nm=qdGroup==='QC'?e.qc:e.lab;(g[nm]=g[nm]||{})[e.rate]=(g[nm][e.rate]||0)+1;});
@@ -6415,7 +6438,7 @@ const QD_SHORT={Excellent:'Exc',Good:'Good',Average:'Avg',Poor:'Poor'};
 function qdRb(sid,f,k,cur,lock){return `<button class="an-rb ${k[0].toLowerCase()}${cur===k?' on':''}" title="${k}"${lock?' disabled style="opacity:.45;cursor:not-allowed"':''} onclick="qdRate('${sid}','${f}','${k}')">${QD_SHORT[k]}</button>`;}
 function qdSide(it,side){
   const fp=side==='FP',id=fp?it.fp:it.qa,sid=qdSid(side,it.key),db=qdDb(id),v=anCur(sid),lock=anLocked(sid),l=anLog[sid]||{},need=anNeedIssue(v),on=anIssueOn(v),em=fp?it.aEmail:it.eEmail;
-  const lab=db?esc(db.lab):`${esc(em||'—')} <small>${id?'· not in Database':'· task id not found'}</small>`,qc=db?esc(db.qc):'—';
+  const lab=db?esc(db.lab):`${esc(em||'—')} <small>${em==='Another Vendor'?'':id?'· not in Database':'· task id not found'}</small>`,qc=db?esc(db.qc):'—';
   const grp=(f,who,name)=>`<div class="qd-pr"><div class="qd-who"><small>${who}</small> ${name}</div><span class="an-rg qd-rt">${RATES.map(k=>qdRb(sid,f,k,v[f],lock)).join('')}</span></div>`;
   const by=l.analyst?`<div class="qd-by"><span class="an-by${anNorm(l.analyst)===anNorm(anMyName())?' me':''}" title="Analyzed by ${esc(l.analyst)}">✔ ${esc(l.analyst)}</span><small>${esc(fmtDT(l.ts)||l.date||'')}</small></div>`:'';
   return `<div class="qd-ln"><span class="qd-tag">${side}</span><div class="qd-pp">${grp('lr','Labeler',lab)}${grp('qr','QTC',qc)}</div>${on?`<div class="qd-is"><textarea rows="1" class="an-iss${need?' an-need':''}" data-id="${esc(sid)}"${lock?' disabled':''} placeholder="${need?'Required — write the problem…':'Write the problem… (Enter to save)'}" oninput="qdTyping('${sid}',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();qdCommit('${jq(it.key)}')}">${esc(v.issue||'')}</textarea></div>`:''}${by}</div>`;
@@ -6482,8 +6505,8 @@ function renderQD(mc){
     const analysts={},cnt={};
     qdRows.forEach(it=>['FP','QA'].forEach(s=>{const l=anLog[qdSid(s,it.key)];if(l&&l.analyst){analysts[l.analyst]=1;cnt[l.analyst]=(cnt[l.analyst]||0)+1;}}));
     const an=Object.keys(analysts).sort();
-    const hasF=qdF.from||qdF.to||qdF.q||qdF.status||qdF.shift||qdF.mine||qdF.lab.size||qdF.qc.size||qdF.type.size||qdF.pass.size||qdF.analyst.size;
-    body=`<div class="an-bar">${qdRange()}${qdDD('lab','👤 Labeler',qdCountX('lab'))}${qdDD('qc','🏷 QTC',qdCountX('qc'))}${qdDD('type','Type',qdCountX('type'))}${qdDD('pass','✅ Pass',qdCountX('pass'))}${qdDD('shift','🕒 Shift',qdCountX('shift'),true)}${qdDD('status','Status',['Not analyzed','Analyzed','Has issue'].map(v=>({v})),true)}${qdDD('analyst','🧑‍💻 Analyst',qdCountX('analyst'))}<input placeholder="Task id / name…" value="${esc(qdF.q)}" onchange="qdSet('q',this.value)"><button class="preset${qdF.mine?' on':''}" onclick="qdF.mine=!qdF.mine;qdDone()">👤 My tasks</button>${hasF?'<button class="preset" onclick="qdClearAll()">✕ Clear all</button>':''}<button id="qdSaveAll" class="an-saveall" title="Save all" type="button" disabled onclick="qdSaveAll()">💾 Save all</button></div>`
+    const hasF=qdF.from||qdF.to||qdF.q||qdF.status||qdF.shift||qdF.mine||qdQActive()||qdF.vendor||qdF.lab.size||qdF.qc.size||qdF.type.size||qdF.pass.size||qdF.analyst.size;
+    body=`<div class="an-bar">${qdRange()}${qdDD('lab','👤 Labeler',qdCountX('lab'))}${qdDD('qc','🏷 QTC',qdCountX('qc'))}${qdDD('type','Type',qdCountX('type'))}${qdDD('pass','✅ Pass',qdCountX('pass'))}${qdDD('shift','🕒 Shift',qdCountX('shift'),true)}${qdDD('status','Status',['Not analyzed','Analyzed','Has issue'].map(v=>({v})),true)}${qdDD('vendor','🏢 Vendor',qdVendorOpts(),true)}${qdQual()}${qdDD('sort','↕ Sort',Object.keys(QD_SORT).map(v=>({v})),true)}${qdDD('analyst','🧑‍💻 Analyst',qdCountX('analyst'))}<input placeholder="Task id / name…" value="${esc(qdF.q)}" onchange="qdSet('q',this.value)"><button class="preset${qdF.mine?' on':''}" onclick="qdF.mine=!qdF.mine;qdDone()">👤 My tasks</button>${hasF?'<button class="preset" onclick="qdClearAll()">✕ Clear all</button>':''}<button id="qdSaveAll" class="an-saveall" title="Save all" type="button" disabled onclick="qdSaveAll()">💾 Save all</button></div>`
      +(an.length?`<div class="an-note">Analysts: ${an.map(a=>esc(a)+' <b>'+cnt[a]+'</b>').join(' · ')} <span style="opacity:.7">(FP + QA ratings)</span></div>`:'')
      +shown.map(qdCardHtml).join('')+(shown.length?'':'<div class="an-note">No tasks match the filters</div>')
      +(all.length>qdLimit?`<button class="an-more" type="button" onclick="qdMore()">Load more (${all.length-qdLimit} left)</button>`:'');
