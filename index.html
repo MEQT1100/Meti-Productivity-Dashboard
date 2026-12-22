@@ -2112,12 +2112,48 @@ function srvRole(e){try{return localStorage.getItem('meeg_role_'+String(e||'').t
 function getUserRole(email){const u=usersMap[String(email||'').trim().toLowerCase()];const r=u?String(u.role||'').trim():'';return r||srvRole(email);}
 /* role chosen at sign-up lives on the auth server (people who are not in the Users tab) */
 function loadMyRole(){const em=getLoggedInEmail();if(!em)return;authCall({action:'me',token:getAuthToken()}).then(r=>{if(!r||!r.ok)return;const old=srvRole(em),nw=String(r.role||'');try{localStorage.setItem('meeg_role_'+em.trim().toLowerCase(),nw);}catch(x){}if(nw!==old){renderUserChip(false);try{if(typeof buildTabs==='function')buildTabs();}catch(x){}}}).catch(()=>{});}
+/* ---- the name people typed in the sign-up form: read from the "Requests" tab (Name column), so nobody has to be added to Users by hand just to get a proper name ---- */
+const REQUESTS_SHEET_NAME='Requests',REQNAMES_CACHE_KEY='meeg_reqnames_v1';
+let reqNames={},_rnT=0,_rnBusy=false;
+(function(){try{const m=JSON.parse(localStorage.getItem(REQNAMES_CACHE_KEY)||'null');if(m&&typeof m==='object')reqNames=m;}catch(e){}})();
+function parseReqNames(txt){
+  const t=parseCSV(txt)||[];if(!t.length)return {};
+  const h=t[0].map(c=>String(c||'').trim().toLowerCase()),ix=n=>h.indexOf(n);
+  const ti=ix('type'),ni=ix('name'),ei=ix('email'),si=ix('status');
+  if(ni<0||ei<0)return {};
+  const m={},ok={};
+  for(let i=1;i<t.length;i++){
+    const r=t[i]||[],em=String(r[ei]||'').trim().toLowerCase(),nm=String(r[ni]||'').replace(/\s+/g,' ').trim();
+    if(!em||!nm||!isValidEmailFormat(em))continue;
+    if(ti>=0&&String(r[ti]||'').trim().toLowerCase()!=='sign up')continue;   // reset requests are not a source of names
+    const appr=/approved|done/i.test(String(si>=0?r[si]:''));
+    if(m[em]&&ok[em]&&!appr)continue;                                          // keep the approved sign-up over a later pending one
+    m[em]=nm;ok[em]=appr;
+  }
+  return m;
+}
+function loadReqNames(){
+  if(_rnBusy)return;_rnBusy=true;_rnT=Date.now();
+  fetch('https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&headers=1&sheet='+encodeURIComponent(REQUESTS_SHEET_NAME)+'&_='+Date.now(),{cache:'no-store'})
+    .then(r=>r.ok?r.text():Promise.reject(new Error('HTTP '+r.status)))
+    .then(t=>{if(/^\s*<(!doctype|html)/i.test(t))throw new Error('Requests tab not readable');const m=parseReqNames(t);
+      if(Object.keys(m).length&&JSON.stringify(m)!==JSON.stringify(reqNames)){reqNames=m;try{localStorage.setItem(REQNAMES_CACHE_KEY,JSON.stringify(m));}catch(e){}
+        try{renderUserChip(false);}catch(e){}try{fillWelcome();}catch(e){}}})
+    .catch(()=>{}).finally(()=>{_rnBusy=false;});
+}
+/* name = Users tab → the name typed at sign-up (Requests tab) → the e-mail address itself. No more guessing a name out of the e-mail text. */
 function getDisplayName(email){
   if(!email)return '';
-  const _u=usersMap[String(email||'').trim().toLowerCase()];const custom=_u?String(_u.name||'').trim():'';
-  if(custom)return custom;
-  const local=email.split('@')[0].replace(/\d+/g,' ').replace(/[._-]+/g,' ').trim()||email.split('@')[0];
-  return local.split(/\s+/).map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
+  const em=String(email).trim().toLowerCase();
+  const _u=usersMap[em];const custom=_u?String(_u.name||'').trim():'';
+  const rq=reqNames[em]||'';
+  /* a Users-tab name that is only the first word(s) of the e-mail was auto-filled, not typed by a person → the name typed at sign-up wins */
+  const _nz=x=>String(x||'').toLowerCase().replace(/[^a-z]/g,''),_tk=em.split('@')[0].split(/[^a-z]+/).filter(Boolean);
+  const autoLike=!!custom&&!!_nz(custom)&&(_nz(custom)===_tk.slice(0,1).join('')||_nz(custom)===_tk.slice(0,2).join(''));
+  if(custom&&!(autoLike&&rq&&_nz(rq)!==_nz(custom)))return custom;
+  if(rq)return rq;
+  if(Date.now()-_rnT>60000)loadReqNames();
+  return String(email).trim();
 }
 function renderUserChip(welcome){
   const email=getLoggedInEmail();
