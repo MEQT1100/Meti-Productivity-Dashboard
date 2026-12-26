@@ -6227,7 +6227,7 @@ function renderAnalysis(mc){
 
 /* ===== Analysis > Quality dashboard section (FP + QA rated separately; data from the "Analysis From QualityDashboard" sheet, tab Export) ===== */
 const QD_SHEET_ID='1B_zWCwwaT8Lr8VuEPElmLshjLq5xZXDWcPfOxVIsH2Q',QD_SHEET_NAME='Export',QD_LOG_SHEET='Analysis Log';
-const QD_API_URL='https://script.google.com/macros/s/AKfycbyfBLvICgRSEys0GSdpfRedJznmqg7N4gCma199TOaWAf9NnnIR3mhB1bCE_XXpUeDe/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
+const QD_API_URL='https://script.google.com/macros/s/AKfycbwTtug4rWjUjk_xwf9VZ4UrmtkWIzL79m0jIkWl7OIrwzK0yZfMobmJyHvOpYgx00QE/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
 let qdLog={};
 let anSec=(()=>{try{return localStorage.getItem('an_sec')==='qd'?'qd':'db';}catch(_){return 'db';}})();
 let qdRows=[],qdMap={},qdLoaded=false,qdLoading=false,qdErr='',qdT=0,qdLimit=30,qdF={from:'',to:'',q:'',status:'',shift:'',mine:false,chart:'',acc:{art:0,attr:0,tva:0,acc:0},sort:'',vendor:'',lab:new Set(),qc:new Set(),type:new Set(),pass:new Set(),analyst:new Set()},qdOpen='',qdDirty=false;
@@ -6273,7 +6273,12 @@ function qdLoadLog(cb){
    .then(r=>r.ok?r.text():Promise.reject()).then(t=>{
      const rows=parseCSV(t).filter(r=>r&&r.length),n={};
      const h=(rows[0]||[]).map(x=>String(x||'').trim().toLowerCase()),ix=k=>h.indexOf(k);
-     if(ix('task id')>=0||ix('key')>=0){const tsI=ix('timestamp'),kI=ix('key')>=0?ix('key'):ix('task id');
+     if(ix('rate fp')>=0){   /* new layout: ONE row per Actual ID, FP and QA side by side */
+       rows.slice(1).forEach(r=>{const aid=String(r[ix('actual id')]||'').trim();if(!aid)return;
+         const g=k=>String(r[ix(k)]||'').trim();
+         ['fp','qa'].forEach(s=>{if(!g('analyst '+s))return;const m=g('rate '+s).match(/^Labeler:(.*)\|\s*QTC:(.*)$/);
+           n['QD-'+s.toUpperCase()+'-'+aid]={analyst:g('analyst '+s),lr:m?m[1].trim():'',qr:m?m[2].trim():'',issue:g('analysis '+s),date:g('analysis date '+s),ts:g('timestamp '+s)};});});}
+     else if(ix('task id')>=0||ix('key')>=0){const tsI=ix('timestamp'),kI=ix('key')>=0?ix('key'):ix('task id');
        rows.slice(1).forEach(r=>{const id=String(r[kI]||'').trim();if(!/^QD-/.test(id))return;
          n[id]={analyst:r[ix('analyst')]||'',lr:r[ix('labeler rating')]||'',qr:r[ix('qc rating')]||'',issue:String(r[ix('issue')]||'').trim(),date:r[ix('analysis date')]||'',ts:tsI>=0?(r[tsI]||''):''};});}
      qdLog=n;
