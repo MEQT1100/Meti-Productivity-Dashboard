@@ -5548,6 +5548,20 @@ textarea.an-iss{resize:none;overflow:hidden;line-height:1.5;min-height:36px;box-
 .qd-who small{color:var(--muted);font-size:.66rem;margin-right:4px}
 .qd-is .an-iss{display:block;width:100%;box-sizing:border-box}
 .qd-by small{display:inline;margin-left:6px;font-size:.66rem;color:var(--muted)}
+.qd-card{margin-bottom:16px;border-width:2px}
+.qd-ln{padding:12px 14px;gap:10px 12px}
+.qd-pp{grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:10px 36px}
+.qd-pr{flex-wrap:wrap;gap:6px 12px}
+.qd-who{font-size:.86rem;white-space:normal;overflow:visible;overflow-wrap:anywhere;flex:1 1 180px}
+.qd-inf{grid-column:2 / -1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;font-size:.84rem}
+.qd-inf small{color:var(--muted);font-size:.68rem;margin-right:7px}
+.qd-sh,.qd-flag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.76rem;font-weight:700;color:#fff}
+.qd-sh{background:#64748b}.qd-sh.m{background:#b45309}.qd-sh.n{background:#1d4ed8}.qd-sh.on{background:#6d28d9}.qd-sh.os{background:#15803d}
+.qd-flag.vendor{background:#be123c}.qd-flag.nf{background:#c2410c}.qd-flag.teams{background:#0e7490}
+.qd-src-vendor{background:rgba(225,29,72,.13);box-shadow:inset 4px 0 #e11d48}
+.qd-src-nf{background:rgba(234,88,12,.13);box-shadow:inset 4px 0 #ea580c}
+.qd-src-teams{background:rgba(6,182,212,.13);box-shadow:inset 4px 0 #06b6d4}
+.qd-card:has(.qd-src-teams){border-color:#06b6d4}.qd-card:has(.qd-src-nf){border-color:#ea580c}.qd-card:has(.qd-src-vendor){border-color:#e11d48}
 .qd-ft{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 12px;border-top:1px solid var(--border-light)}
 .qd-fb{display:flex;gap:6px}
 .qd-tg{background:none;border:0;color:var(--muted);font:600 .72rem var(--font);cursor:var(--cur-ptr,pointer)}
@@ -6228,7 +6242,7 @@ function renderAnalysis(mc){
 
 /* ===== Analysis > Quality dashboard section (FP + QA rated separately; data from the "Analysis From QualityDashboard" sheet, tab Export) ===== */
 const QD_SHEET_ID='1B_zWCwwaT8Lr8VuEPElmLshjLq5xZXDWcPfOxVIsH2Q',QD_SHEET_NAME='Export',QD_LOG_SHEET='Analysis Log';
-const QD_API_URL='https://script.google.com/macros/s/AKfycbw2G2HcmtUa8XFUzFgrjcaBBu3fmN0NJOi6bXF8L_1vUHMfSw0CUIK0lE9rxzmlxeOb/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
+const QD_API_URL='https://script.google.com/macros/s/AKfycbwgBwGHAUUmsA2KzH5VJDZFoCG5Ea1NjmZv-LtipZYajRRZMuOm1NBl3hMZtLqHiegx/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
 let qdLog={};
 let anSec=(()=>{try{return localStorage.getItem('an_sec')==='qd'?'qd':'db';}catch(_){return 'db';}})();
 let qdRows=[],qdMap={},qdLoaded=false,qdLoading=false,qdErr='',qdT=0,qdLimit=30,qdF={from:'',to:'',q:'',status:'',shift:'',mine:false,chart:'',acc:{art:0,attr:0,tva:0,acc:0},sort:'',vendor:'',lab:new Set(),qc:new Set(),type:new Set(),pass:new Set(),analyst:new Set()},qdOpen='',qdDirty=false;
@@ -6304,13 +6318,28 @@ function qdInfo(it,side){
   let t=null;try{anTasks();t=id?anById(id):null;}catch(_){}
   const g=n=>{const i=anCol(n);return t&&t.r&&i>=0?String(t.r[i]==null?'':t.r[i]).trim():'';};
   const o={found:!!t&&email!=='Another Vendor',email:email||g('Yubikey Email'),qtc:g('Qtc Name'),shift:g('Shift'),unit:g('Unit'),pc:g('Pc No')};
-  if(!o.found){o.shift=o.unit=o.pc='';o.qtc=email==='Another Vendor'?email:/@meti\.ai$/i.test(email)?'Not Found In Data Base':'';}
+  o.src=o.found?'db':'';
+  if(!o.found){
+    o.shift=o.unit=o.pc=o.qtc='';
+    if(email==='Another Vendor'){o.src='vendor';o.qtc=email;}
+    else if(/@meti\.ai$/i.test(email)){
+      let tl='',grp='';try{const k=teamsKey(email);tl=String(teamsTL[k]||'').trim();grp=teamsMap[k]||'';}catch(_){}
+      if(tl&&tl!=='-'){o.src='teams';o.qtc=tl;o.shift=grp==='Overnight'?'Over Night':grp;}
+      else{o.src='nf';o.qtc='Not Found In Data Base';}
+    }
+  }
   return o;
 }
+const qdNoSfx=v=>String(v||'').replace(/\s*\([^)]*\)\s*$/,'').trim();
+const qdShCode=v=>/over\s*shift/i.test(v)?'os':/over\s*-?\s*night|^on$/i.test(v)?'on':/night|^n$/i.test(v)?'n':/morn|^m$/i.test(v)?'m':'';
+const qdShChip=v=>v?`<span class="qd-sh ${qdShCode(v)}">${esc(v)}</span>`:'—';
 function qdSid(side,key){return 'QD-'+side+'-'+key;}
 /* ---- Quality section filters: their own state (qdF), independent from the Database analysis filters (anF) ---- */
+function qdTeamQtc(it,side){const x=qdInfo(it,side);return x.src==='teams'?x.qtc:'';}
+function qdTeamShift(it,side){const x=qdInfo(it,side);return x.src==='teams'?(({m:'M',n:'N',on:'ON'})[qdShCode(x.shift)]||''):'';}
 function qdMeta(it){const ts=[it.fp,it.qa].map(id=>id?anById(id):null).filter(Boolean),u=a=>[...new Set(a.filter(Boolean))];
-  return it._m={lab:u(ts.map(t=>t.lab)),qc:u(ts.map(t=>t.qc)),type:u(ts.map(t=>t.type)),pass:u(ts.map(t=>t.pass)),shift:u(ts.map(t=>t.shift))};}
+  const tm=['FP','QA'].map(s=>qdInfo(it,s)).filter(x=>x.src==='teams');
+  return it._m={lab:u(ts.map(t=>t.lab)),qc:u(ts.map(t=>t.qc).concat(tm.map(x=>qdNoSfx(x.qtc)))),type:u(ts.map(t=>t.type)),pass:u(ts.map(t=>t.pass)),shift:u(ts.map(t=>t.shift).concat(tm.map(x=>({m:'M',n:'N',on:'ON'})[qdShCode(x.shift)])))};}
 function qdVals(it,k){const m=it._m||qdMeta(it);if(k==='analyst')return [...new Set(['FP','QA'].map(s=>anLog[qdSid(s,it.key)]).filter(x=>x&&x.analyst).map(x=>x.analyst))];return m[k]||[];}
 function qdMatch(it,skip){
   const f=qdF,m=it._m||qdMeta(it),d=extractDate(it.aDate)||'';
@@ -6415,7 +6444,7 @@ function qdEntries(skip){
     const it=qdMap[m[2]];if(!it||!qdMatch(it,skip))return;
     const l=anLog[sid];if(!l||!l.analyst)return;
     const side=m[1],id=side==='FP'?it.fp:it.qa,t=id?anById(id):null;
-    out.push({it,side,sid,l,t,lab:t?t.lab:((side==='FP'?it.aEmail:it.eEmail)||'—'),qc:t?t.qc:'—',shift:t?t.shift:'',qshift:t?(t.qshift||t.shift):'',rateL:l.lr||'',rateQ:l.qr||'',rate:(qdGroup==='QC'?l.qr:l.lr)||'',day:extractDate(l.date)||extractDate(l.ts)||'',day2:extractDate(l.ts)||extractDate(l.date)||'',analyst:l.analyst||'—',issue:l.issue||''});
+    out.push({it,side,sid,l,t,lab:t?t.lab:((side==='FP'?it.aEmail:it.eEmail)||'—'),qc:t?t.qc:(qdNoSfx(qdTeamQtc(it,side))||'—'),shift:t?t.shift:qdTeamShift(it,side),qshift:t?(t.qshift||t.shift):qdTeamShift(it,side),rateL:l.lr||'',rateQ:l.qr||'',rate:(qdGroup==='QC'?l.qr:l.lr)||'',day:extractDate(l.date)||extractDate(l.ts)||'',day2:extractDate(l.ts)||extractDate(l.date)||'',analyst:l.analyst||'—',issue:l.issue||''});
   });
   return out;
 }
@@ -6492,7 +6521,7 @@ function qdSide(it,side){
   const lab=db?esc(db.lab):`${esc(em||'—')} <small>${em==='Another Vendor'?'':id?'· not in Database':'· task id not found'}</small>`,qc=esc(info.qtc||'—');
   const grp=(f,who,name)=>`<div class="qd-pr"><div class="qd-who"><small>${who}</small> ${name}</div><span class="an-rg qd-rt">${RATES.map(k=>qdRb(sid,f,k,v[f],lock)).join('')}</span></div>`;
   const by=l.analyst?`<div class="qd-by"><span class="an-by${anNorm(l.analyst)===anNorm(anMyName())?' me':''}" title="Analyzed by ${esc(l.analyst)}">✔ ${esc(l.analyst)}</span><small>${esc(fmtDT(l.ts)||l.date||'')}</small></div>`:'';
-  return `<div class="qd-ln"><span class="qd-tag">${side}</span><div class="qd-pp">${grp('lr','Labeler',lab)}${grp('qr',side+' QTC',qc)}<div class="qd-pr"><div class="qd-who"><small>${side} Shift</small> ${esc(info.shift||'—')} · <small>${side} Unit</small> ${esc(info.unit||'—')} · <small>${side} PC No.</small> ${esc(info.pc||'—')}</div></div></div>${on?`<div class="qd-is"><textarea rows="1" class="an-iss${need?' an-need':''}" data-id="${esc(sid)}"${lock?' disabled':''} placeholder="${need?'Required — write the problem…':'Write the problem… (Enter to save)'}" oninput="qdTyping('${sid}',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();qdCommit('${jq(it.key)}')}">${esc(v.issue||'')}</textarea></div>`:''}${by}</div>`;
+  return `<div class="qd-ln qd-src-${info.src}"><span class="qd-tag">${side}</span><div class="qd-pp">${grp('lr','Labeler',lab)}${grp('qr',side+' QTC',qc)}</div><div class="qd-inf"><span><small>${side} Shift</small>${qdShChip(info.shift)}</span><span><small>${side} Unit</small><b>${esc(info.unit||'—')}</b></span><span><small>${side} PC No.</small><b>${esc(info.pc||'—')}</b></span>${info.src==='teams'?'<span class="qd-flag teams">From Teams</span>':info.src==='nf'?'<span class="qd-flag nf">Not in Data Base</span>':info.src==='vendor'?'<span class="qd-flag vendor">Another Vendor</span>':''}</div>${on?`<div class="qd-is"><textarea rows="1" class="an-iss${need?' an-need':''}" data-id="${esc(sid)}"${lock?' disabled':''} placeholder="${need?'Required — write the problem…':'Write the problem… (Enter to save)'}" oninput="qdTyping('${sid}',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();qdCommit('${jq(it.key)}')}">${esc(v.issue||'')}</textarea></div>`:''}${by}</div>`;
 }
 function qdRefresh(key){const el=document.querySelector('.qd-card[data-k="'+key+'"]'),it=qdMap[key];if(!el||!it)return;const tmp=document.createElement('div');tmp.innerHTML=qdCardHtml(it);el.replaceWith(tmp.firstElementChild);qdUpdSaveAll();}
 function qdMark(id){
