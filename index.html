@@ -3158,6 +3158,7 @@ const TEAMS_SHEET_NAME='Teams'; // the "Teams" tab inside the same main Google S
 const TEAMS_CACHE_KEY='meeg_teams_map_v1';
 let teamsMap={};      // yubikey email (lowercase) -> shift group (Morning / Night / Overnight)
 let teamsLoaded=false,teamsLoading=false,teamsDebug='',teamsUsingSnapshot=false;
+let teamsPC={},teamsUnit={};   // yubikey key -> PC No. / Location (Teams tab)
 let teamsTL={};      // yubikey key -> TL/QTC name (from the Teams tab, column TL/ QTC)
 /* second Yubikey block in the Teams tab = "Empty" flashes (not assigned to any shift/TL). Tasks sent from these show under an Empty section. */
 const TEAMS_EMPTY_CACHE_KEY='meeg_teams_empty_v1';
@@ -3195,6 +3196,10 @@ function loadTeamsMap(){
       const qi=h.findIndex(c=>/qtc|tl/.test(c)&&c!==h[ei]);
       if(si<0&&qi<0)throw new Error('Shift column not found in TEAMS');
       const map={};const tlMap={};
+      const pcI=h.findIndex(c=>/^pc\b/.test(c)),locI=h.findIndex(c=>/^location/.test(c)),pcMap={},unitMap={};
+      for(let i=hi+1;i<table.length;i++){const r=table[i];if(!r)continue;const k=teamsKey(r[ei]);if(!k)continue;
+        if(pcI>=0)pcMap[k]=String(r[pcI]||'').trim();if(locI>=0)unitMap[k]=String(r[locI]||'').trim();}
+      teamsPC=pcMap;teamsUnit=unitMap;
       // the Teams tab has a 2nd "Yubikey" column block (the Empty ones) — read every email under it
       const emptyMap={};
       const ei2=h.findIndex((c,ix)=>ix>ei&&/yubikey/.test(c));
@@ -6242,7 +6247,7 @@ function renderAnalysis(mc){
 
 /* ===== Analysis > Quality dashboard section (FP + QA rated separately; data from the "Analysis From QualityDashboard" sheet, tab Export) ===== */
 const QD_SHEET_ID='1B_zWCwwaT8Lr8VuEPElmLshjLq5xZXDWcPfOxVIsH2Q',QD_SHEET_NAME='Export',QD_LOG_SHEET='Analysis Log';
-const QD_API_URL='https://script.google.com/macros/s/AKfycbwgBwGHAUUmsA2KzH5VJDZFoCG5Ea1NjmZv-LtipZYajRRZMuOm1NBl3hMZtLqHiegx/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
+const QD_API_URL='https://script.google.com/macros/s/AKfycbw6ookLWVQJU3PsLXtrsw-ePvn0lcbmbWLZwDzUjCNn40CWGZUh2OqlLXYXYhl98azJ/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
 let qdLog={};
 let anSec=(()=>{try{return localStorage.getItem('an_sec')==='qd'?'qd':'db';}catch(_){return 'db';}})();
 let qdRows=[],qdMap={},qdLoaded=false,qdLoading=false,qdErr='',qdT=0,qdLimit=30,qdF={from:'',to:'',q:'',status:'',shift:'',mine:false,chart:'',acc:{art:0,attr:0,tva:0,acc:0},sort:'',vendor:'',lab:new Set(),qc:new Set(),type:new Set(),pass:new Set(),analyst:new Set()},qdOpen='',qdDirty=false;
@@ -6323,9 +6328,9 @@ function qdInfo(it,side){
     o.shift=o.unit=o.pc=o.qtc='';
     if(email==='Another Vendor'){o.src='vendor';o.qtc=email;}
     else if(/@meti\.ai$/i.test(email)){
-      let tl='',grp='';try{const k=teamsKey(email);tl=String(teamsTL[k]||'').trim();grp=teamsMap[k]||'';}catch(_){}
+      let tl='',grp='';try{const k=teamsKey(email);tl=String(teamsTL[k]||'').trim();grp=teamsMap[k]||'';o.unit=teamsUnit[k]||'';o.pc=teamsPC[k]||'';}catch(_){}
       if(tl&&tl!=='-'){o.src='teams';o.qtc=tl;o.shift=grp==='Overnight'?'Over Night':grp;}
-      else{o.src='nf';o.qtc='Not Found In Data Base';}
+      else{o.src='nf';o.unit=o.pc='';o.qtc='Not Found In Data Base';}
     }
   }
   return o;
