@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>METI Productivity</title>
-<meta name="app-version" content="30"/>
+<meta name="app-version" content="30.4"/>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://docs.google.com https://script.google.com https://*.googleusercontent.com https://sheets.googleapis.com; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'"/>
 <meta name="referrer" content="no-referrer"/>
 <script id="lite-guard">
@@ -3940,16 +3940,17 @@ function _loadDataRun(noDelta,autoFlag){
     let table,text;
     try{
       text=_incText+'\n'+_csvSer(rows);
-      table=await parseCSVAsync(text);
+      if(!window._rawHdr||!rawRows.length)throw new Error('no base table');
+      table=await parseCSVAsync(_csvSer(rows));
     }catch(e){console.warn('[refresh] incremental merge failed → full download:',e&&e.message);_incReset();return _loadFullRun();}
     if(gen!==_loadGen)return;
-    _incText=text;_incN=table.length;_incLastKey=_incKeyOf(rows[rows.length-1]);
+    _incText=text;_incN+=table.length;table.unshift(window._rawHdr.slice());_incLastKey=_incKeyOf(rows[rows.length-1]);
     const rb=document.getElementById('refreshBtn');if(rb)rb.disabled=false;setSyncActive(false);
     _lastCsvHash='';window._lastFreshOk=Date.now();window._rfInfo='checked '+new Date().toLocaleTimeString()+' · +'+rows.length+' tasks (incremental)';
     if(Date.now()-_incCacheTs>600000){_incCacheTs=Date.now();setTimeout(()=>{idbSet('csv',{v:AUTH_VER,ts:Date.now(),text:text});},2000);}
     _loadFails=0;setStale(false);setTrafficLight('green');
     const _before=rawRows.length;
-    try{onCsvTable(table);}catch(err){console.error('Render error (data was downloaded fine):',err);}
+    try{onCsvTable(table,true);}catch(err){_incReset();console.error('Render error (data was downloaded fine):',err);}
     const _added=rawRows.length-_before;
     if(_before>0&&_added>0){try{showToast('🆕 +'+_added+' new tasks');}catch(e){}}
   });
@@ -4129,8 +4130,11 @@ function _sameKeys(ka,kb){
 }
 const _neverSet=new Set(QTC_NEVER_MERGE.map(p=>p.map(x=>String(x).toLowerCase().replace(/[^a-z]/g,'')).sort().join('|')));
 function _blocked(a,b){if(!_neverSet.size)return false;const f=x=>x.toks.join('').replace(/[^a-z]/g,'');return _neverSet.has([f(a),f(b)].sort().join('|'));}
+const _qtcRaw=new WeakMap();
 function canonQtc(){
   const ci=sIdx['Qtc Name'];if(ci===undefined)return;
+  /* start from the original spelling of every row, so merging new rows gives the same result as a full load */
+  for(let i=0;i<rawRows.length;i++){const r=rawRows[i],o=_qtcRaw.get(r);if(o===undefined)_qtcRaw.set(r,r[ci]);else r[ci]=o;}
   /* typos in the bracket first: "(ON))" → "(ON)", "(ON" → "(ON)", "( ON )" → "(ON)" — otherwise the name never matches its short version */
   {const fixed=new Map();let n=0;
    for(let i=0;i<rawRows.length;i++){const r=rawRows[i],v=r[ci];if(!v||v.indexOf('(')<0)continue;
@@ -4169,11 +4173,11 @@ function canonQtc(){
   for(let i=0;i<rawRows.length;i++){const r=rawRows[i],t=map.get(r[ci]);if(t){r[ci]=t;changed++;}}
   console.info('[names] merged '+map.size+' QTC name(s) into a shorter one · '+changed+' rows',Object.fromEntries(map));
 }
-function onCsvTable(table){
-  if(!table.length){showErr('No data returned.');return;}hdrs=table[0].map(h=>String(h||'').trim());
+function onCsvTable(table,add){
+  if(!table.length){showErr('No data returned.');return;}window._rawHdr=table[0].slice();hdrs=table[0].map(h=>String(h||'').trim());
   /* SOURCE sheet has BOTH "Task ID" (numeric) and "Id" (UUID). The dashboard works with the numeric one named "Id" → rename it, and hide the UUID column (header '—' = not shown) */
   {const _l=hdrs.map(h=>h.toLowerCase()),_t=_l.indexOf('task id');if(_t>=0){const _u=_l.indexOf('id');if(_u>=0&&_u!==_t)hdrs[_u]='—';hdrs[_t]='Id';}}
-  const hLower=hdrs.map(h=>h.toLowerCase());sIdx={};["Shift","Unit","Qtc Name","Yubikey Email","Labeler Name","Pc No","Modality","Queue Name","Location","Pass"].forEach(name=>{const i=hLower.indexOf(name.toLowerCase());if(i>=0)sIdx[name]=i;});tsIdx=hLower.findIndex(h=>h==='timestamp');if(tsIdx<0)tsIdx=hLower.findIndex(h=>h==='created at');if(tsIdx<0)tsIdx=hLower.findIndex(h=>h==='date');if(tsIdx<0)tsIdx=hLower.findIndex(h=>h.includes('date'));locColIdx=hLower.findIndex(h=>h==='location');if(locColIdx<0)locColIdx=hLower.findIndex(h=>h==='unit');if(locColIdx<0)locColIdx=hLower.findIndex(h=>h==='site');rawRows=[];window._tsFixed=0;const caIdx=hLower.indexOf('created at');const skippedShift={};for(let ri=1;ri<table.length;ri++){const rowRaw=table[ri];if(!rowRaw||!rowRaw.length)continue;table[ri]=null;const row=rowRaw;for(let ci=0;ci<hdrs.length;ci++){const v=row[ci];row[ci]=v===undefined?'':String(v).trim();}row.length=hdrs.length;if(row.every(c=>c===''))continue;const sci=sIdx['Shift'];if(sci!==undefined){const sv=String(row[sci]||'').replace(/\s+/g,' ').trim().toLowerCase();if(!ALL_SHIFTS.some(a=>sv===a)){const kk=sv||'(empty)';skippedShift[kk]=(skippedShift[kk]||0)+1;continue;}}fixTsDMY(row,tsIdx,caIdx);normRow(row);rawRows.push(row);}window._skippedShift=skippedShift;
+  const hLower=hdrs.map(h=>h.toLowerCase());sIdx={};["Shift","Unit","Qtc Name","Yubikey Email","Labeler Name","Pc No","Modality","Queue Name","Location","Pass"].forEach(name=>{const i=hLower.indexOf(name.toLowerCase());if(i>=0)sIdx[name]=i;});tsIdx=hLower.findIndex(h=>h==='timestamp');if(tsIdx<0)tsIdx=hLower.findIndex(h=>h==='created at');if(tsIdx<0)tsIdx=hLower.findIndex(h=>h==='date');if(tsIdx<0)tsIdx=hLower.findIndex(h=>h.includes('date'));locColIdx=hLower.findIndex(h=>h==='location');if(locColIdx<0)locColIdx=hLower.findIndex(h=>h==='unit');if(locColIdx<0)locColIdx=hLower.findIndex(h=>h==='site');if(add){rawRows=rawRows.slice();}else{rawRows=[];window._tsFixed=0;}const caIdx=hLower.indexOf('created at');const skippedShift=add?Object.assign({},window._skippedShift):{};for(let ri=1;ri<table.length;ri++){const rowRaw=table[ri];if(!rowRaw||!rowRaw.length)continue;table[ri]=null;const row=rowRaw;for(let ci=0;ci<hdrs.length;ci++){const v=row[ci];row[ci]=v===undefined?'':String(v).trim();}row.length=hdrs.length;if(row.every(c=>c===''))continue;const sci=sIdx['Shift'];if(sci!==undefined){const sv=String(row[sci]||'').replace(/\s+/g,' ').trim().toLowerCase();if(!ALL_SHIFTS.some(a=>sv===a)){const kk=sv||'(empty)';skippedShift[kk]=(skippedShift[kk]||0)+1;continue;}}fixTsDMY(row,tsIdx,caIdx);normRow(row);rawRows.push(row);}window._skippedShift=skippedShift;
 {/* Relabeling check — tasks that are Relabeling but have no Pass / Queue never reach the FP/QA tables */
   const mi=sIdx['Modality'],pi=sIdx['Pass'],qi=hLower.indexOf('queue name'),stI=hLower.indexOf('stage');
   if(mi!==undefined&&pi!==undefined){let nP=0,nQ=0;const stg={};rawRows.forEach(r=>{if(r[mi]!=='Relabeling')return;if(!r[pi])nP++;if(qi>=0&&!r[qi])nQ++;if(stI>=0){const k=r[stI]||'(empty)';stg[k]=(stg[k]||0)+1;}});
@@ -4847,7 +4851,7 @@ function rdCopy(i,btn){
   const fb=()=>{try{const ta=document.createElement('textarea');ta.value=txt;ta.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();done();}catch(e){showToast('⚠️ Could not copy');}};
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done).catch(fb);else fb();
 }
-function renderLocTable(locKey,baseRows,pg){const tblEl=document.getElementById('tbl_'+sid(locKey)),pgEl=document.getElementById('pg_'+sid(locKey));const rcEl=document.getElementById('rc_'+sid(locKey)),metaEl=document.getElementById('tblMeta_'+sid(locKey));if(!tblEl)return;const q=(locSearch[locKey]||'').toLowerCase().trim();let rows=q?baseRows.filter(r=>r.some(c=>String(c??'').toLowerCase().includes(q))):baseRows;if(sortC>=0)rows=[...rows].sort((a,b)=>String(a[sortC]??'').localeCompare(String(b[sortC]??''),undefined,{numeric:true})*sortDr);if(rcEl)rcEl.textContent=`${rows.length} task${rows.length!==1?'s':''}`;if(metaEl)metaEl.textContent=`${rows.length} tasks shown`;const tp=Math.max(1,Math.ceil(rows.length/PGSZ));const cp=Math.min(pg,tp-1);const st=cp*PGSZ,en=Math.min(st+PGSZ,rows.length),pr=rows.slice(st,en);const hl=hdrs.map(h=>h.toLowerCase());const linkIdx=hl.findIndex(h=>h==='task link'||h==='link');const objIdx=hl.findIndex(h=>h==='object count');const hiddenCols=new Set(linkIdx>=0&&objIdx>=0?[objIdx]:[]);const thArr=[];hdrs.forEach((h,i)=>{if(hiddenCols.has(i))return;if(!h||h==='—')return;const cls=i===sortC?(sortDr===1?'sa':'sd'):'';thArr.push(`<th class="${cls}" data-ci="${i}">${esc(h)}</th>`);if(i===linkIdx&&objIdx>=0)thArr.push(`<th style="background:var(--elevated);color:var(--text-soft);text-transform:uppercase;font-size:.52rem;padding:6px 8px;border-bottom:1.5px solid var(--border);font-weight:700;white-space:nowrap">Objects</th>`);});thArr.push(`<th style="background:var(--elevated);color:var(--text-soft);text-transform:uppercase;font-size:.52rem;padding:6px 8px;border-bottom:1.5px solid var(--border);font-weight:700;white-space:nowrap">Copy</th>`);thArr.unshift('<th style="background:var(--elevated);color:var(--text-soft);padding:6px 8px;border-bottom:1.5px solid var(--border);width:28px"><input type="checkbox" class="sel-cb" data-k="rd" title="Select all on this page" onchange="rdSelAll(this)"></th>');window._rdRows=pr;const trs=pr.map((r,ri)=>{const cells=[rdSelCell(r,ri)];r.forEach((c,ci)=>{if(hiddenCols.has(ci))return;if(!hdrs[ci]||hdrs[ci]==='—')return;const h=hl[ci]||'';let v=c===null||c===undefined?'':String(c);if((h==='task link'||h==='link')&&v.startsWith('http'))v=`<a href="${esc(v)}" target="_blank" rel="noopener">🔗</a>`;else if(h==='queue name'&&v)v=`<span class="tdq">${esc(v)}</span>`;else if(h==='shift'&&v)v=`<span class="tds">${esc(v)}</span>`;else if(isTsHdr(h)&&v)v=esc(fmtDT(v));else v=esc(v);cells.push(`<td title="${esc(isTsHdr(h)?fmtDT(c):String(c??''))}">${v}</td>`);if(ci===linkIdx&&objIdx>=0){const objVal=String(r[objIdx]??'').trim();const num=parseFloat(objVal);const disp=!isNaN(num)?`<span style="font-family:var(--mono);font-weight:700;color:var(--accent);font-size:.65rem">${num.toLocaleString()}</span>`:`<span style="color:var(--muted);font-size:.62rem">—</span>`;cells.push(`<td style="white-space:nowrap;text-align:right">${disp}</td>`);}});cells.push(`<td style="white-space:nowrap"><button class="an-copy" type="button" title="Copy task link, names, ratings and the problem" onclick="rdCopy(${ri},this)">📋 Copy</button></td>`);return`<tr>${cells.join('')}</tr>`;}).join('')||`<tr><td colspan="${thArr.length}" style="text-align:center;padding:22px;color:var(--muted)">No tasks match.</td></tr>`;window['baseRows_'+sid(locKey)]=baseRows;tblEl.innerHTML=`<table><thead><tr>${thArr.join('')}</tr></thead><tbody>${trs}</tbody></table>`;tblEl.querySelectorAll('thead th[data-ci]').forEach(th=>{const ci=parseInt(th.dataset.ci);th.onclick=()=>srtBy(ci,locKey,baseRows);});if(!pgEl)return;if(tp<=1){pgEl.style.display='none';return;}pgEl.style.display='flex';let pgH=`<button class="pg-btn" onclick="renderLocTable('${locKey}',window['baseRows_${sid(locKey)}'],${cp-1})" ${cp===0?'disabled':''}>‹</button>`;const lo=Math.max(0,cp-2),hi=Math.min(tp-1,cp+2);if(lo>0)pgH+=`<button class="pg-btn" onclick="renderLocTable('${locKey}',window['baseRows_${sid(locKey)}'],0)">1</button>${lo>1?'<span style="color:var(--muted);padding:0 2px;font-size:.58rem">…</span>':''}`;for(let p=lo;p<=hi;p++)pgH+=`<button class="pg-btn${p===cp?' act':''}" onclick="renderLocTable('${locKey}',window['baseRows_${sid(locKey)}'],${p})">${p+1}</button>`;if(hi<tp-1)pgH+=`${hi<tp-2?'<span style="color:var(--muted);padding:0 2px;font-size:.58rem">…</span>':''}<button class="pg-btn" onclick="renderLocTable('${locKey}',window['baseRows_${sid(locKey)}'],${tp-1})">${tp}</button>`;pgH+=`<button class="pg-btn" onclick="renderLocTable('${locKey}',window['baseRows_${sid(locKey)}'],${cp+1})" ${cp===tp-1?'disabled':''}>›</button>`;pgH+=`<span class="pg-inf">${st+1}–${en} / ${rows.length}</span>`;const roadPct=tp>1?Math.round(cp/(tp-1)*100):0;pgH+=`<div class="pg-road"><div class="pg-road-line"></div><div class="pg-road-car" style="left:${roadPct}%">◆</div></div>`;pgEl.innerHTML=pgH;}
+function renderLocTable(locKey,baseRows,pg){const tblEl=document.getElementById('tbl_'+sid(locKey)),pgEl=document.getElementById('pg_'+sid(locKey));const rcEl=document.getElementById('rc_'+sid(locKey)),metaEl=document.getElementById('tblMeta_'+sid(locKey));if(!tblEl)return;const q=(locSearch[locKey]||'').toLowerCase().trim();let rows=fastRows(baseRows,q);if(rcEl)rcEl.textContent=`${rows.length} task${rows.length!==1?'s':''}`;if(metaEl)metaEl.textContent=`${rows.length} tasks shown`;const tp=Math.max(1,Math.ceil(rows.length/PGSZ));const cp=Math.min(pg,tp-1);const st=cp*PGSZ,en=Math.min(st+PGSZ,rows.length),pr=rows.slice(st,en);const hl=hdrs.map(h=>h.toLowerCase());const linkIdx=hl.findIndex(h=>h==='task link'||h==='link');const objIdx=hl.findIndex(h=>h==='object count');const hiddenCols=new Set(linkIdx>=0&&objIdx>=0?[objIdx]:[]);const thArr=[];hdrs.forEach((h,i)=>{if(hiddenCols.has(i))return;if(!h||h==='—')return;const cls=i===sortC?(sortDr===1?'sa':'sd'):'';thArr.push(`<th class="${cls}" data-ci="${i}">${esc(h)}</th>`);if(i===linkIdx&&objIdx>=0)thArr.push(`<th style="background:var(--elevated);color:var(--text-soft);text-transform:uppercase;font-size:.52rem;padding:6px 8px;border-bottom:1.5px solid var(--border);font-weight:700;white-space:nowrap">Objects</th>`);});thArr.push(`<th style="background:var(--elevated);color:var(--text-soft);text-transform:uppercase;font-size:.52rem;padding:6px 8px;border-bottom:1.5px solid var(--border);font-weight:700;white-space:nowrap">Copy</th>`);thArr.unshift('<th style="background:var(--elevated);color:var(--text-soft);padding:6px 8px;border-bottom:1.5px solid var(--border);width:28px"><input type="checkbox" class="sel-cb" data-k="rd" title="Select all on this page" onchange="rdSelAll(this)"></th>');window._rdRows=pr;const trs=pr.map((r,ri)=>{const cells=[rdSelCell(r,ri)];r.forEach((c,ci)=>{if(hiddenCols.has(ci))return;if(!hdrs[ci]||hdrs[ci]==='—')return;const h=hl[ci]||'';let v=c===null||c===undefined?'':String(c);if((h==='task link'||h==='link')&&v.startsWith('http'))v=`<a href="${esc(v)}" target="_blank" rel="noopener">🔗</a>`;else if(h==='queue name'&&v)v=`<span class="tdq">${esc(v)}</span>`;else if(h==='shift'&&v)v=`<span class="tds">${esc(v)}</span>`;else if(isTsHdr(h)&&v)v=esc(fmtDT(v));else v=esc(v);cells.push(`<td title="${esc(isTsHdr(h)?fmtDT(c):String(c??''))}">${v}</td>`);if(ci===linkIdx&&objIdx>=0){const objVal=String(r[objIdx]??'').trim();const num=parseFloat(objVal);const disp=!isNaN(num)?`<span style="font-family:var(--mono);font-weight:700;color:var(--accent);font-size:.65rem">${num.toLocaleString()}</span>`:`<span style="color:var(--muted);font-size:.62rem">—</span>`;cells.push(`<td style="white-space:nowrap;text-align:right">${disp}</td>`);}});cells.push(`<td style="white-space:nowrap"><button class="an-copy" type="button" title="Copy task link, names, ratings and the problem" onclick="rdCopy(${ri},this)">📋 Copy</button></td>`);return`<tr>${cells.join('')}</tr>`;}).join('')||`<tr><td colspan="${thArr.length}" style="text-align:center;padding:22px;color:var(--muted)">No tasks match.</td></tr>`;window['baseRows_'+sid(locKey)]=baseRows;tblEl.innerHTML=`<table><thead><tr>${thArr.join('')}</tr></thead><tbody>${trs}</tbody></table>`;tblEl.querySelectorAll('thead th[data-ci]').forEach(th=>{const ci=parseInt(th.dataset.ci);th.onclick=()=>srtBy(ci,locKey,baseRows);});if(!pgEl)return;if(tp<=1){pgEl.style.display='none';return;}pgEl.style.display='flex';let pgH=`<button class="pg-btn" onclick="renderLocTable('${locKey}',window['baseRows_${sid(locKey)}'],${cp-1})" ${cp===0?'disabled':''}>‹</button>`;const lo=Math.max(0,cp-2),hi=Math.min(tp-1,cp+2);if(lo>0)pgH+=`<button class="pg-btn" onclick="renderLocTable('${locKey}',window['baseRows_${sid(locKey)}'],0)">1</button>${lo>1?'<span style="color:var(--muted);padding:0 2px;font-size:.58rem">…</span>':''}`;for(let p=lo;p<=hi;p++)pgH+=`<button class="pg-btn${p===cp?' act':''}" onclick="renderLocTable('${locKey}',window['baseRows_${sid(locKey)}'],${p})">${p+1}</button>`;if(hi<tp-1)pgH+=`${hi<tp-2?'<span style="color:var(--muted);padding:0 2px;font-size:.58rem">…</span>':''}<button class="pg-btn" onclick="renderLocTable('${locKey}',window['baseRows_${sid(locKey)}'],${tp-1})">${tp}</button>`;pgH+=`<button class="pg-btn" onclick="renderLocTable('${locKey}',window['baseRows_${sid(locKey)}'],${cp+1})" ${cp===tp-1?'disabled':''}>›</button>`;pgH+=`<span class="pg-inf">${st+1}–${en} / ${rows.length}</span>`;const roadPct=tp>1?Math.round(cp/(tp-1)*100):0;pgH+=`<div class="pg-road"><div class="pg-road-line"></div><div class="pg-road-car" style="left:${roadPct}%">◆</div></div>`;pgEl.innerHTML=pgH;}
 function srtBy(ci,locKey,baseRows){if(sortC===ci)sortDr*=-1;else{sortC=ci;sortDr=1;}renderLocTable(locKey,baseRows,0);}
 let _toastTimer=null;
 function showToast(msg){const ex=document.querySelector('.toast');if(ex)ex.remove();if(_toastTimer)clearTimeout(_toastTimer);const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);_toastTimer=setTimeout(()=>{t.style.opacity='0';t.style.transform='translateY(10px)';t.style.transition='all .3s';setTimeout(()=>t.remove(),300);},3000);}
@@ -5957,7 +5961,7 @@ function anCommit(id){
   anMineAdd(id);anRepC=null;
   delete anDraft[id];anFailed.delete(id);
   anPending[id]=e;anPendSave();anRecent[id]={e:anLog[id],ts:Date.now()};
-  try{localStorage.setItem('an_log',JSON.stringify(anLog));}catch(_){}
+  anStoreLog();
   anRowRefresh(id);
   anFlush();
 }
@@ -6248,7 +6252,7 @@ function renderAnalysis(mc){
 
 /* ===== Analysis > Quality dashboard section (FP + QA rated separately; data from the "Analysis From QualityDashboard" sheet, tab Export) ===== */
 const QD_SHEET_ID='1B_zWCwwaT8Lr8VuEPElmLshjLq5xZXDWcPfOxVIsH2Q',QD_SHEET_NAME='Export',QD_LOG_SHEET='Analysis Log';
-const QD_API_URL='https://script.google.com/macros/s/AKfycbxU2yY98V_Vh4sfjyimafcl69LaaNEx4Wt8pRAfjhlAb2Un-IytAkx89P4BPq5NTV5q/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
+const QD_API_URL='https://script.google.com/macros/s/AKfycbwhS5GlirzAnqjtOWaw23cb8wwaC7v-9ujJSN-0LI9dn3igjgfdmQFE63zS4Q73cloD/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
 let qdLog={};
 let anSec=(()=>{try{return localStorage.getItem('an_sec')==='qd'?'qd':'db';}catch(_){return 'db';}})();
 let qdRows=[],qdMap={},qdLoaded=false,qdLoading=false,qdErr='',qdT=0,qdLimit=30,qdF={from:'',to:'',q:'',status:'',shift:'',mine:false,chart:'',acc:{art:0,attr:0,tva:0,acc:0},sort:'',vendor:'',lab:new Set(),qc:new Set(),type:new Set(),pass:new Set(),analyst:new Set()},qdOpen='',qdDirty=false;
@@ -6561,7 +6565,7 @@ function qdCommit(key){
     anMineAdd(id);delete anDraft[id];anFailed.delete(id);
     anPending[id]=e;anPendSave();anRecent[id]={e:anLog[id],ts:Date.now()};qdLog[id]=anLog[id];
   });
-  try{localStorage.setItem('an_log',JSON.stringify(anLog));}catch(_){}
+  anStoreLog();
   qdRefresh(key);anFlush();return true;
 }
 function qdCopy(key,btn){
@@ -7031,5 +7035,81 @@ html[data-theme="dark"]{--muted:rgba(235,235,245,.7);--text-soft:rgba(235,235,24
 /* 5. keyboard focus is visible */
 html[data-theme] body :is(button,a,input,select,[tabindex]):focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px}
 </style>
+<script id="smooth-perf">
+/* 1) background refresh is invisible  2) heavy re-render waits until you stop  3) Save never blocks the screen */
+var _anStoreT=0;
+function anStoreLog(){clearTimeout(_anStoreT);_anStoreT=setTimeout(function(){try{localStorage.setItem('an_log',JSON.stringify(anLog));}catch(_){}},300);}
+addEventListener('pagehide',function(){if(_anStoreT){try{localStorage.setItem('an_log',JSON.stringify(anLog));}catch(_){}}});
+(function(){
+  var last=0,root=document.documentElement,off;
+  ['pointerdown','keydown','input','wheel','touchstart','touchmove','scroll'].forEach(function(ev){addEventListener(ev,function(){last=Date.now();},{capture:true,passive:true});});
+  var st=document.createElement('style');
+  st.textContent='html.quiet #mainContent,html.quiet #mainContent *{animation:none!important;transition:none!important}';
+  document.head.appendChild(st);
+
+  /* a re-render with no recent input = background refresh → no animations, no height jump */
+  function wrapRender(name){
+    var f=window[name],done=false;if(typeof f!=='function')return;
+    window[name]=function(){
+      var mc=document.getElementById('mainContent'),quiet=done&&Date.now()-last>1000;done=true;
+      if(quiet&&mc){root.classList.add('quiet');mc.style.minHeight=mc.offsetHeight+'px';clearTimeout(off);off=setTimeout(function(){root.classList.remove('quiet');mc.style.minHeight='';},800);}
+      return f.apply(this,arguments);
+    };
+  }
+  wrapRender('renderAllSections');wrapRender('renderAnalysis');
+  var num=window.animateNum;
+  window.animateNum=function(el,t,d){if(root.classList.contains('quiet')){el.textContent=t.toLocaleString();return;}return num(el,t,d);};
+
+  /* no pulsing sync bar / yellow light on automatic runs */
+  var bg=false,ld=window.loadData,sync=window.setSyncActive,light=window.setTrafficLight;
+  window.loadData=function(){if(!_loadingNow)bg=!!window._autoRun;return ld.apply(this,arguments);};
+  window.setSyncActive=function(v){if(v&&bg)return;return sync(v);};
+  window.setTrafficLight=function(s){if(s==='yellow'&&bg)return;return light(s);};
+
+  /* new data waits (max 10s) until you stop scrolling / typing; only the newest table is applied */
+  var apply=window.onCsvTable,pending=null,addOnly=false,timer=0,since=0;
+  function typing(){var a=document.activeElement;return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&Date.now()-last<5000;}
+  function run(){
+    if((Date.now()-last<1200||typing())&&Date.now()-since<10000){timer=setTimeout(run,300);return;}
+    var t=pending,before=rawRows.length;pending=null;timer=0;
+    try{if(window._hay){_hay=new WeakMap();_viewMemo=new WeakMap();}
+    try{apply(t,addOnly);}catch(e){_incReset();throw e;}if(rawRows.length>before)showToast('🆕 +'+(rawRows.length-before)+' new tasks');}catch(e){console.error('Render error:',e);}
+  }
+  window.onCsvTable=function(table,add){
+    if(!rawRows.length||!table.length)return apply(table,add);
+    if(add&&pending){for(var i=1;i<table.length;i++)pending.push(table[i]);}else{pending=table;addOnly=!!add;}lastUpdateTs=Date.now();
+    if(!timer){since=Date.now();timer=setTimeout(run,0);}
+  };
+
+  /* wake the save script while you are rating, so the first Save is not a cold start */
+  var warm=0;
+  document.addEventListener('pointerdown',function(e){
+    if(!QD_API_URL||Date.now()-warm<240000||!e.target.closest||!e.target.closest('.qd-card'))return;
+    warm=Date.now();fetch(QD_API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:'{"action":"ping"}'}).catch(function(){});
+  },true);
+})();
+</script>
+<script id="bigdata-perf">
+/* search text is built once per row, sorting uses one collator, the last result is reused when paging, dates are parsed once */
+var _hay=new WeakMap(),_viewMemo=new WeakMap(),_coll=new Intl.Collator(undefined,{numeric:true});
+function fastRows(base,q){
+  var key=q+'|'+sortC+'|'+sortDr,m=_viewMemo.get(base);
+  if(m&&m.key===key&&m.n===base.length)return m.rows;
+  var rows=base;
+  if(q)rows=base.filter(function(r){var h=_hay.get(r);if(h===undefined){h=r.join('\u0001').toLowerCase();_hay.set(r,h);}return h.indexOf(q)>=0;});
+  if(sortC>=0){var c=sortC,d=sortDr;rows=rows.slice().sort(function(a,b){return _coll.compare(String(a[c]??''),String(b[c]??''))*d;});}
+  _viewMemo.set(base,{key:key,n:base.length,rows:rows});
+  return rows;
+}
+(function(){
+  var parse=window.extractDate,memo=new Map();
+  window.extractDate=function(v){
+    if(typeof v!=='string')return parse(v);
+    var r=memo.get(v);
+    if(r===undefined){r=parse(v);if(memo.size>400000)memo.clear();memo.set(v,r);}
+    return r;
+  };
+})();
+</script>
 </body>
 </html>
