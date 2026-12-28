@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>METI Productivity</title>
-<meta name="app-version" content="30.4"/>
+<meta name="app-version" content="30.6"/>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://docs.google.com https://script.google.com https://*.googleusercontent.com https://sheets.googleapis.com; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'"/>
 <meta name="referrer" content="no-referrer"/>
 <script id="lite-guard">
@@ -5917,15 +5917,15 @@ async function anSend(e){
 }
 /* ONE request for the whole queue ('rateBatch'): one login check + one lock + one sheet read on the server instead of one per task.
    Needs the updated Apps Script. If the script is the old one (or anything goes wrong) nothing is lost: the one-by-one path below takes over. */
-async function anSendBatch(ids){
+async function anSendBatch(ids,url,isQd){
   const items=ids.map(id=>anPending[id]).filter(Boolean);if(items.length<1)return;
   items.forEach(e=>{if(!e.rid)e.rid=anNewRid();e.tried=1;});anPendSave();   // 'tried' → if the answer is lost, the fallback checks the sheet first (no duplicates)
   let j;
   try{
-    const t0=Date.now();const r=await anFetch(ANALYSIS_API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},cache:'no-store',body:JSON.stringify({action:'rateBatch',email:anMe(),token:getAuthToken(),items:items.map(e=>({taskId:e.id,analyst:e.analyst,labelerRating:e.lr,qcRating:e.qr,issue:e.issue||'',date:e.date,reqId:e.rid}))})});
+    const t0=Date.now();const r=await anFetch(url||ANALYSIS_API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},cache:'no-store',body:JSON.stringify({action:'rateBatch',email:anMe(),token:getAuthToken(),items:items.map(e=>({taskId:e.id,analyst:e.analyst,labelerRating:e.lr,qcRating:e.qr,issue:e.issue||'',date:e.date,reqId:e.rid,qd:e.qd||null}))})});
     j=await r.json();console.log('Analysis batch of '+items.length+' answered in '+(Date.now()-t0)+' ms',j&&j.timing?('· server: '+JSON.stringify(j.timing)):'');
   }catch(err){console.warn('Batch save request failed:',err&&err.message);items.forEach(x=>{_anEnd[x.id]=Date.now();});return;}
-  if(!j||!j.ok||!Array.isArray(j.results)){console.warn('Batch save not used:',j&&j.error);if(j&&j.error==='not_allowed')window._anNoBatch=true;return;}   // old script → stop trying batch, use the normal path
+  if(!j||!j.ok||!Array.isArray(j.results)){console.warn('Batch save not used:',j&&j.error);if(isQd){if(j&&/unknown action/i.test(j.error||''))window._qdNoBatch=true;}else if(j&&j.error==='not_allowed')window._anNoBatch=true;return;}   // old script → stop trying batch, use the normal path
   j.results.forEach(res=>{
     const id=String(res.taskId||''),e=items.find(x=>x.id===id);if(!e)return;
     if(res.ok){anStaged[id]={analyst:e.analyst,lr:e.lr,qr:e.qr,issue:e.issue,date:e.date,ts:''};anPendReload();if(anPending[id]&&anPending[id].rid===e.rid){delete anPending[id];anPendSave();}anFailed.delete(id);anMark(id);}
@@ -5985,6 +5985,7 @@ async function anFlushRun(){   // background upload queue
   if(!ANALYSIS_API_URL){anPending={};anPendSave();return;}
   anFlushing=true;_anFlushStart=Date.now();let bad=false,stop=false;
   try{anPendReload();const ids=Object.keys(anPending).filter(k=>!/^QD-/.test(k)).slice(0,40);if(ids.length>=1&&!window._anNoBatch)await anSendBatch(ids);}catch(_){}
+  try{const q=Object.keys(anPending).filter(k=>/^QD-/.test(k)).slice(0,40);if(q.length&&QD_API_URL&&!window._qdNoBatch)await anSendBatch(q,QD_API_URL,true);}catch(_){}
   const busy=new Set(),CONC=3;   /* 5 uploads at the same time instead of one-by-one: 8 tasks take ~1-2 rounds instead of 8 */
   const worker=async()=>{
     for(let g=0;g<1000&&!stop;g++){
@@ -6252,7 +6253,7 @@ function renderAnalysis(mc){
 
 /* ===== Analysis > Quality dashboard section (FP + QA rated separately; data from the "Analysis From QualityDashboard" sheet, tab Export) ===== */
 const QD_SHEET_ID='1B_zWCwwaT8Lr8VuEPElmLshjLq5xZXDWcPfOxVIsH2Q',QD_SHEET_NAME='Export',QD_LOG_SHEET='Analysis Log';
-const QD_API_URL='https://script.google.com/macros/s/AKfycbwhS5GlirzAnqjtOWaw23cb8wwaC7v-9ujJSN-0LI9dn3igjgfdmQFE63zS4Q73cloD/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
+const QD_API_URL='https://script.google.com/macros/s/AKfycbxEoLpekz3mDgPJ-plxv5y4XTroozhUfxVcNOE9c-0kKgCYytIelZBDE8tVR0WWNys8/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
 let qdLog={};
 let anSec=(()=>{try{return localStorage.getItem('an_sec')==='qd'?'qd':'db';}catch(_){return 'db';}})();
 let qdRows=[],qdMap={},qdLoaded=false,qdLoading=false,qdErr='',qdT=0,qdLimit=30,qdF={from:'',to:'',q:'',status:'',shift:'',mine:false,chart:'',acc:{art:0,attr:0,tva:0,acc:0},sort:'',vendor:'',lab:new Set(),qc:new Set(),type:new Set(),pass:new Set(),analyst:new Set()},qdOpen='',qdDirty=false;
