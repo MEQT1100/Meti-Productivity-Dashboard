@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>METI Productivity</title>
-<meta name="app-version" content="30.7"/>
+<meta name="app-version" content="30.9"/>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://docs.google.com https://script.google.com https://*.googleusercontent.com https://sheets.googleapis.com; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'"/>
 <meta name="referrer" content="no-referrer"/>
 <script id="lite-guard">
@@ -6253,7 +6253,7 @@ function renderAnalysis(mc){
 
 /* ===== Analysis > Quality dashboard section (FP + QA rated separately; data from the "Analysis From QualityDashboard" sheet, tab Export) ===== */
 const QD_SHEET_ID='1B_zWCwwaT8Lr8VuEPElmLshjLq5xZXDWcPfOxVIsH2Q',QD_SHEET_NAME='Export',QD_LOG_SHEET='Analysis Log';
-const QD_API_URL='https://script.google.com/macros/s/AKfycbx9065RJxMx6c8iox1Uh3X5G3qy6bi5yMm2VF6sitiHReV2-8XgAcK5lMlW8K0HuGrU/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
+const QD_API_URL='https://script.google.com/macros/s/AKfycbzXga1oOzCmQxF1uWcbp6_59_pHaDZDBa3nxri3lqveJ12wLaSH2ExQOTsacC7rSgjq/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
 let qdLog={};
 let anSec=(()=>{try{return localStorage.getItem('an_sec')==='qd'?'qd':'db';}catch(_){return 'db';}})();
 let qdRows=[],qdMap={},qdLoaded=false,qdLoading=false,qdErr='',qdT=0,qdLimit=30,qdF={from:'',to:'',q:'',status:'',shift:'',mine:false,chart:'',acc:{art:0,attr:0,tva:0,acc:0},sort:'',vendor:'',lab:new Set(),qc:new Set(),type:new Set(),pass:new Set(),analyst:new Set()},qdOpen='',qdDirty=false;
@@ -6345,13 +6345,23 @@ function qdDb(id){
 function qdSet(k,v){qdLimit=30;qdF[k]=v;renderAnalysis(document.getElementById('mainContent'));}
 function qdMore(){qdLimit+=30;renderAnalysis(document.getElementById('mainContent'));}
 function qdReload(){qdT=0;qdLoaded=false;qdErr='';anLogLoaded=false;renderAnalysis(document.getElementById('mainContent'));}
-/* Data Base info of the FP / QA task: QTC, Shift, Unit, PC No. */
+/* Labeler name of an email, from any Data Base row (used when the task itself is not there) */
+let _qdNm=null,_qdNmKey='';
+function qdNameByEmail(email){
+  const e=String(email||'').trim().toLowerCase(),ei=sIdx['Yubikey Email'],ni=sIdx['Labeler Name'];
+  if(!e.includes('@')||ei===undefined||ni===undefined)return '';
+  const key=rawRows.length+'|'+(rawRows[0]&&rawRows[0][ei]);
+  if(key!==_qdNmKey){_qdNmKey=key;_qdNm=new Map();rawRows.forEach(r=>{const k=String(r[ei]||'').trim().toLowerCase(),n=String(r[ni]||'').trim();if(k&&n)_qdNm.set(k,n);});}
+  return _qdNm.get(e)||'';
+}
+/* Data Base info of the FP / QA task: Labeler, QTC, Shift, Unit, PC No. */
 function qdInfo(it,side){
   const fp=side==='FP',id=it?(fp?it.fp:it.qa):'',email=String((it&&(fp?it.aEmail:it.eEmail))||'').trim();
   let t=null;try{anTasks();t=id?anById(id):null;}catch(_){}
   const g=n=>{const i=anCol(n);return t&&t.r&&i>=0?String(t.r[i]==null?'':t.r[i]).trim():'';};
   const o={found:!!t&&email!=='Another Vendor',email:email||g('Yubikey Email'),qtc:g('Qtc Name'),shift:g('Shift'),unit:g('Unit'),pc:g('Pc No')};
   o.src=o.found?'db':'';
+  o.lab=g('Labeler Name')||qdNameByEmail(o.email);
   if(!o.found){
     o.shift=o.unit=o.pc=o.qtc='';
     if(email==='Another Vendor'){o.src='vendor';o.qtc=email;}
