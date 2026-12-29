@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>METI Productivity</title>
-<meta name="app-version" content="30.9"/>
+<meta name="app-version" content="31.1"/>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://docs.google.com https://script.google.com https://*.googleusercontent.com https://sheets.googleapis.com; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'"/>
 <meta name="referrer" content="no-referrer"/>
 <script id="lite-guard">
@@ -2588,6 +2588,42 @@ let archiveTabList=ARCHIVE_TABS.map(n=>({name:n})),archiveTabsSource='manual lis
 function archiveTabKey(t){const p=t.sheetId?'x'+String(t.sheetId).slice(0,10)+'_':'';return p+(t.gid!=null&&t.gid!==''?'g'+t.gid:'n'+t.name);}
 // works out WHICH tabs to search: auto-discovered (Apps Script or Sheets API) → last saved auto list → manual ARCHIVE_TABS.
 // re-checked at most every 10 minutes, so a tab added during the day is picked up on the next refresh.
+/* ---- Archive index: the "Archived" tab of the Data Base workbook lists every monthly archive file, so a new archive needs NO code change. ---- */
+const ARCHIVE_INDEX_TAB='Archived',ARCHIVE_INDEX_CACHE_KEY='meeg_archive_index_v1';
+const ARCHIVE_SKIP=['archived','task search','qtc name','queue list'];
+async function sheetsApi(id,query){
+  const r=await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?${query}&key=${encodeURIComponent(MEEG_CONFIG.SHEETS_API_KEY)}`,{cache:'no-store'});
+  const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||('HTTP '+r.status));return j;
+}
+function sheetIdFromCell(c){ // the link can be a normal link, a smart chip, a HYPERLINK() formula or plain text
+  const links=[c.hyperlink,c.formattedValue,c.userEnteredValue&&c.userEnteredValue.formulaValue]
+    .concat((c.chipRuns||[]).map(x=>x.chip&&x.chip.richLinkProperties&&x.chip.richLinkProperties.uri))
+    .concat((c.textFormatRuns||[]).map(x=>x.format&&x.format.link&&x.format.link.uri));
+  for(const l of links){const m=String(l||'').match(/\/d\/([\w-]{25,})/);if(m)return m[1];}
+  return '';
+}
+async function loadArchiveIndex(){
+  let cache=[];try{cache=JSON.parse(localStorage.getItem(ARCHIVE_INDEX_CACHE_KEY)||'[]')||[];}catch(e){}
+  try{
+    const j=await sheetsApi(MEEG_CONFIG.DATA_SHEET_ID,'ranges='+encodeURIComponent("'"+ARCHIVE_INDEX_TAB+"'")+'&fields=sheets.data.rowData.values(formattedValue,hyperlink,userEnteredValue,chipRuns,textFormatRuns)');
+    const rows=((((j.sheets||[])[0]||{}).data||[])[0]||{}).rowData||[];
+    const head=((rows[0]||{}).values||[]).map(c=>normHdr(c.formattedValue));
+    const uI=head.indexOf('archive url'),nI=head.indexOf('spreadsheet name');
+    if(uI<0)throw new Error('"Archive URL" column not found');
+    const files=rows.slice(1).map(r=>{const v=r.values||[],id=sheetIdFromCell(v[uI]||{}),name=String((v[nI]||{}).formattedValue||'').trim();
+      if(!id&&name)console.warn('Archive "'+name+'": no readable link in the Archive URL cell');return{id,name:name||'Archive'};}).filter(f=>f.id).reverse(); // newest first
+    const out=[];
+    for(const f of files){
+      try{const m=await sheetsApi(f.id,'fields=sheets.properties(sheetId,title,hidden)');
+        (m.sheets||[]).map(x=>x.properties).filter(x=>!x.hidden&&!ARCHIVE_SKIP.includes(x.title.toLowerCase()))
+          .forEach(x=>out.push({name:x.title,gid:x.sheetId,sheetId:f.id,file:f.name}));
+      }catch(e){console.warn('Archive "'+f.name+'" cannot be opened (share it: Anyone with the link = Viewer): '+e.message);
+        cache.filter(t=>t.sheetId===f.id).forEach(t=>out.push(t));}
+    }
+    try{localStorage.setItem(ARCHIVE_INDEX_CACHE_KEY,JSON.stringify(out));}catch(e){}
+    return out;
+  }catch(e){console.warn('Archive index ("'+ARCHIVE_INDEX_TAB+'" tab) failed: '+e.message);return cache;}
+}
 async function resolveArchiveTabs(){
   if(archiveTabsResolvedAt&&Date.now()-archiveTabsResolvedAt<10*60*1000)return archiveTabList;
   let list=null,src='';
@@ -2614,7 +2650,9 @@ async function resolveArchiveTabs(){
   }
   if(!list){list=ARCHIVE_TABS.map(n=>({name:n}));src='manual list';}
   /* extra archive spreadsheets: always appended (their tabs carry their own sheetId, so they never clash with the main archive's gids) */
-  try{(MEEG_CONFIG.ARCHIVE_EXTRA||[]).forEach(x=>{if(x&&x.id)(x.tabs||[]).forEach(t=>list.push({name:String(t.name||'Archive'),gid:t.gid,sheetId:x.id}));});}catch(e){}
+  const idx=await loadArchiveIndex(),listed=new Set(idx.map(t=>t.sheetId));
+  list=list.concat(idx.filter(t=>t.sheetId!==ARCHIVE_SHEET_ID));
+  try{(MEEG_CONFIG.ARCHIVE_EXTRA||[]).forEach(x=>{if(x&&x.id&&!listed.has(x.id))(x.tabs||[]).forEach(t=>list.push({name:String(t.name||'Archive'),gid:t.gid,sheetId:x.id,file:String(t.name||'Archive')}));});}catch(e){}
   archiveTabList=list;archiveTabsSource=src;archiveTabsResolvedAt=Date.now();
   return list;
 }
@@ -5566,7 +5604,7 @@ textarea.an-iss{resize:none;overflow:hidden;line-height:1.5;min-height:36px;box-
 .qd-inf small{color:var(--muted);font-size:.68rem;margin-right:7px}
 .qd-sh,.qd-flag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.76rem;font-weight:700;color:#fff}
 .qd-sh{background:#64748b}.qd-sh.m{background:#b45309}.qd-sh.n{background:#1d4ed8}.qd-sh.on{background:#6d28d9}.qd-sh.os{background:#15803d}
-.qd-flag.vendor{background:#be123c}.qd-flag.nf{background:#c2410c}.qd-flag.teams{background:#0e7490}
+.qd-flag.arc{background:#6d28d9}.qd-src-archive{background:rgba(124,58,237,.12);box-shadow:inset 4px 0 #7c3aed}.qd-flag.vendor{background:#be123c}.qd-flag.nf{background:#c2410c}.qd-flag.teams{background:#0e7490}
 .qd-src-vendor{background:rgba(225,29,72,.13);box-shadow:inset 4px 0 #e11d48}
 .qd-src-nf{background:rgba(234,88,12,.13);box-shadow:inset 4px 0 #ea580c}
 .qd-src-teams{background:rgba(6,182,212,.13);box-shadow:inset 4px 0 #06b6d4}
@@ -6253,7 +6291,7 @@ function renderAnalysis(mc){
 
 /* ===== Analysis > Quality dashboard section (FP + QA rated separately; data from the "Analysis From QualityDashboard" sheet, tab Export) ===== */
 const QD_SHEET_ID='1B_zWCwwaT8Lr8VuEPElmLshjLq5xZXDWcPfOxVIsH2Q',QD_SHEET_NAME='Export',QD_LOG_SHEET='Analysis Log';
-const QD_API_URL='https://script.google.com/macros/s/AKfycbzXga1oOzCmQxF1uWcbp6_59_pHaDZDBa3nxri3lqveJ12wLaSH2ExQOTsacC7rSgjq/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
+const QD_API_URL='https://script.google.com/macros/s/AKfycby6oy3BpiS6Yw7q2qpGpXGjXBF0pbsuS1UGeLEYU6cFXb7svI_pFcnh5Yjt_ddC6e67/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
 let qdLog={};
 let anSec=(()=>{try{return localStorage.getItem('an_sec')==='qd'?'qd':'db';}catch(_){return 'db';}})();
 let qdRows=[],qdMap={},qdLoaded=false,qdLoading=false,qdErr='',qdT=0,qdLimit=30,qdF={from:'',to:'',q:'',status:'',shift:'',mine:false,chart:'',acc:{art:0,attr:0,tva:0,acc:0},sort:'',vendor:'',lab:new Set(),qc:new Set(),type:new Set(),pass:new Set(),analyst:new Set()},qdOpen='',qdDirty=false;
@@ -6295,6 +6333,7 @@ async function qdSync(tries){
   if(!rawRows.length||!teamsLoaded){if(tries<30)_qdSyncT=setTimeout(()=>qdSync(tries+1),5000);return;}   // wait for Data Base + Teams
   _qdSyncing=true;
   try{
+    await qdArcLoad();
     const items=qdRows.map(it=>({id:it.key,qd:{fp:qdInfo(it,'FP'),qa:qdInfo(it,'QA')}})),sig=JSON.stringify(items);
     if(sig===_qdSynced)return;
     let added=0;
@@ -6339,7 +6378,7 @@ let _qdRevC=-2,_qdRevN=-1;
 function qdRevCol(){try{if(_qdRevN!==hdrs.length){_qdRevN=hdrs.length;_qdRevC=hdrs.findIndex(x=>/(qtc|qc|review)/i.test(x)&&/(time|date|at)\b/i.test(x)&&!/name/i.test(x));}}catch(_){_qdRevC=-1;}return _qdRevC;}
 function qdDb(id){
   if(!id)return null;
-  try{anTasks();const t=anById(id);if(!t)return null;const hi=qdRevCol();
+  try{anTasks();const t=anById(id);if(!t){const a=qdArc[id];return a?{lab:a.lab||'—',qc:a.qtc||'—',sub:a.time||'—',rev:'—'}:null;}const hi=qdRevCol();
     return{lab:t.lab||'—',qc:(t.qc||'—')+(t.qshift?' ('+t.qshift+')':''),sub:t.time?fmt12(new Date(t.time)):'—',rev:hi>=0&&t.r[hi]?fmtDT(t.r[hi]):'—'};}catch(_){return null;}
 }
 function qdSet(k,v){qdLimit=30;qdF[k]=v;renderAnalysis(document.getElementById('mainContent'));}
@@ -6354,6 +6393,48 @@ function qdNameByEmail(email){
   if(key!==_qdNmKey){_qdNmKey=key;_qdNm=new Map();rawRows.forEach(r=>{const k=String(r[ei]||'').trim().toLowerCase(),n=String(r[ni]||'').trim();if(k&&n)_qdNm.set(k,n);});}
   return _qdNm.get(e)||'';
 }
+/* ---- Analysis: a task that is no longer in Data Base is looked up in the archives before Teams / "Not Found" ---- */
+const QD_ARC_KEY='meeg_qd_archive_v1';
+let qdArc={},_qdArcP=null,_qdArcMiss=new Set(),_qdArcMissAt=0;
+try{qdArc=JSON.parse(localStorage.getItem(QD_ARC_KEY)||'{}')||{};}catch(_){}
+function qdArcWanted(){
+  anTasks();const want=new Map();
+  if(Date.now()-_qdArcMissAt>30*60*1000)_qdArcMiss.clear();
+  qdRows.forEach(it=>[[it.fp,it.aEmail],[it.qa,it.eEmail]].forEach(([id,em])=>{
+    if(id&&em!=='Another Vendor'&&!anById(id)&&!qdArc[id]&&!_qdArcMiss.has(id))want.set(normId(id),id);}));
+  return want;
+}
+function qdArcScan(tab,text,want){
+  const t=parseCSV(text);if(!t.length)return;
+  const h=t[0].map(normHdr),ids=[];h.forEach((x,i)=>{if(x==='id'||x==='task id'||x==='taskid')ids.push(i);});
+  if(!ids.length)return;
+  const ix=n=>h.indexOf(n),g=(r,n)=>{const i=ix(n);return i>=0?String(r[i]||'').trim():'';};
+  const src=(tab.file||'Archive 2026')+' › '+tab.name,got={};
+  for(let i=1;i<t.length;i++){const r=t[i];
+    for(const c of ids){const id=want.get(normId(r[c]));if(!id)continue;
+      got[id]={src,email:g(r,'yubikey email'),lab:fmtPerson(g(r,'labeler name')),qtc:g(r,'qtc name'),shift:g(r,'shift'),unit:normUnit(g(r,'unit')),pc:g(r,'pc no'),time:g(r,'timestamp')||g(r,'created at')};}} // later rows win
+  Object.keys(got).forEach(id=>{qdArc[id]=got[id];want.delete(normId(id));});
+}
+/* returns one shared promise; newest archives are read first and it stops as soon as every ID is found */
+function qdArcLoad(){
+  if(_qdArcP)return _qdArcP;
+  if(!rawRows.length||!qdArcWanted().size)return Promise.resolve();
+  _qdArcP=(async()=>{
+    const want=qdArcWanted(),tabs=await resolveArchiveTabs();let failed=0;
+    const order=tabs.filter(t=>t.sheetId).concat(tabs.filter(t=>!t.sheetId).reverse());
+    order.sort((a,b)=>/METI_Archive/i.test(b.file||'')-/METI_Archive/i.test(a.file||''));
+    for(const tab of order){
+      if(!want.size)break;
+      const text=await fetchArchiveTab(tab);
+      if(text==null){failed++;continue;}
+      qdArcScan(tab,text,want);
+    }
+    if(!failed){want.forEach(id=>_qdArcMiss.add(id));_qdArcMissAt=Date.now();}
+    try{localStorage.setItem(QD_ARC_KEY,JSON.stringify(qdArc));}catch(_){}
+    if(anSec==='qd'&&document.querySelector('.qd-card')&&!document.activeElement.closest('.qd-card,.qd-fg'))renderAnalysis(document.getElementById('mainContent'));
+  })().catch(e=>console.warn('Archive lookup (analysis) failed: '+e.message)).finally(()=>{_qdArcP=null;});
+  return _qdArcP;
+}
 /* Data Base info of the FP / QA task: Labeler, QTC, Shift, Unit, PC No. */
 function qdInfo(it,side){
   const fp=side==='FP',id=it?(fp?it.fp:it.qa):'',email=String((it&&(fp?it.aEmail:it.eEmail))||'').trim();
@@ -6364,7 +6445,10 @@ function qdInfo(it,side){
   o.lab=g('Labeler Name')||qdNameByEmail(o.email);
   if(!o.found){
     o.shift=o.unit=o.pc=o.qtc='';
-    if(email==='Another Vendor'){o.src='vendor';o.qtc=email;}
+    const a=email!=='Another Vendor'&&id?qdArc[id]:null;
+    if(a){Object.assign(o,{found:true,src:'archive',arc:a.src,email:email||a.email,qtc:a.qtc,shift:a.shift,unit:a.unit,pc:a.pc});o.lab=a.lab||qdNameByEmail(o.email);}
+    else if(email==='Another Vendor'){o.src='vendor';o.qtc=email;}
+    else if(id&&!_qdArcMiss.has(id)){o.src='searching';}
     else if(/@meti\.ai$/i.test(email)){
       let tl='',grp='';try{const k=teamsKey(email);tl=String(teamsTL[k]||'').trim();grp=teamsMap[k]||'';o.unit=teamsUnit[k]||'';o.pc=teamsPC[k]||'';}catch(_){}
       if(tl&&tl!=='-'){o.src='teams';o.qtc=tl;o.shift=grp==='Overnight'?'Over Night':grp;}
@@ -6381,8 +6465,8 @@ function qdSid(side,key){return 'QD-'+side+'-'+key;}
 function qdTeamQtc(it,side){const x=qdInfo(it,side);return x.src==='teams'?x.qtc:'';}
 function qdTeamShift(it,side){const x=qdInfo(it,side);return x.src==='teams'?(({m:'M',n:'N',on:'ON'})[qdShCode(x.shift)]||''):'';}
 function qdMeta(it){const ts=[it.fp,it.qa].map(id=>id?anById(id):null).filter(Boolean),u=a=>[...new Set(a.filter(Boolean))];
-  const tm=['FP','QA'].map(s=>qdInfo(it,s)).filter(x=>x.src==='teams');
-  return it._m={lab:u(ts.map(t=>t.lab)),qc:u(ts.map(t=>t.qc).concat(tm.map(x=>qdNoSfx(x.qtc)))),type:u(ts.map(t=>t.type)),pass:u(ts.map(t=>t.pass)),shift:u(ts.map(t=>t.shift).concat(tm.map(x=>({m:'M',n:'N',on:'ON'})[qdShCode(x.shift)])))};}
+  const both=['FP','QA'].map(s=>qdInfo(it,s)),tm=both.filter(x=>x.src==='teams'||x.src==='archive'),ar=both.filter(x=>x.src==='archive');
+  return it._m={lab:u(ts.map(t=>t.lab).concat(ar.map(x=>x.lab))),qc:u(ts.map(t=>t.qc).concat(tm.map(x=>qdNoSfx(x.qtc)))),type:u(ts.map(t=>t.type)),pass:u(ts.map(t=>t.pass)),shift:u(ts.map(t=>t.shift).concat(tm.map(x=>({m:'M',n:'N',on:'ON'})[qdShCode(x.shift)])))};}
 function qdVals(it,k){const m=it._m||qdMeta(it);if(k==='analyst')return [...new Set(['FP','QA'].map(s=>anLog[qdSid(s,it.key)]).filter(x=>x&&x.analyst).map(x=>x.analyst))];return m[k]||[];}
 function qdMatch(it,skip){
   const f=qdF,m=it._m||qdMeta(it),d=extractDate(it.aDate)||'';
@@ -6564,7 +6648,7 @@ function qdSide(it,side){
   const lab=db?esc(db.lab):`${esc(em||'—')} <small>${em==='Another Vendor'?'':id?'· not in Database':'· task id not found'}</small>`,qc=esc(info.qtc||'—');
   const grp=(f,who,name)=>`<div class="qd-pr"><div class="qd-who"><small>${who}</small> ${name}</div><span class="an-rg qd-rt">${RATES.map(k=>qdRb(sid,f,k,v[f],lock)).join('')}</span></div>`;
   const by=l.analyst?`<div class="qd-by"><span class="an-by${anNorm(l.analyst)===anNorm(anMyName())?' me':''}" title="Analyzed by ${esc(l.analyst)}">✔ ${esc(l.analyst)}</span><small>${esc(fmtDT(l.ts)||l.date||'')}</small></div>`:'';
-  return `<div class="qd-ln qd-src-${info.src}"><span class="qd-tag">${side}</span><div class="qd-pp">${grp('lr','Labeler',lab)}${grp('qr',side+' QTC',qc)}</div><div class="qd-inf"><span><small>${side} Shift</small>${qdShChip(info.shift)}</span><span><small>${side} Unit</small><b>${esc(info.unit||'—')}</b></span><span><small>${side} PC No.</small><b>${esc(info.pc||'—')}</b></span>${info.src==='teams'?'<span class="qd-flag teams">From Teams</span>':info.src==='nf'?'<span class="qd-flag nf">Not in Data Base</span>':info.src==='vendor'?'<span class="qd-flag vendor">Another Vendor</span>':''}</div>${on?`<div class="qd-is"><textarea rows="1" class="an-iss${need?' an-need':''}" data-id="${esc(sid)}"${lock?' disabled':''} placeholder="${need?'Required — write the problem…':'Write the problem… (Enter to save)'}" oninput="qdTyping('${sid}',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();qdCommit('${jq(it.key)}')}">${esc(v.issue||'')}</textarea></div>`:''}${by}</div>`;
+  return `<div class="qd-ln qd-src-${info.src}"><span class="qd-tag">${side}</span><div class="qd-pp">${grp('lr','Labeler',lab)}${grp('qr',side+' QTC',qc)}</div><div class="qd-inf"><span><small>${side} Shift</small>${qdShChip(info.shift)}</span><span><small>${side} Unit</small><b>${esc(info.unit||'—')}</b></span><span><small>${side} PC No.</small><b>${esc(info.pc||'—')}</b></span>${info.src==='archive'?'<span class="qd-flag arc">📦 From Archive · '+esc(info.arc)+'</span>':info.src==='searching'?'<span class="qd-flag arc">Checking Archive…</span>':info.src==='teams'?'<span class="qd-flag teams">From Teams</span>':info.src==='nf'?'<span class="qd-flag nf">Not in Data Base</span>':info.src==='vendor'?'<span class="qd-flag vendor">Another Vendor</span>':''}</div>${on?`<div class="qd-is"><textarea rows="1" class="an-iss${need?' an-need':''}" data-id="${esc(sid)}"${lock?' disabled':''} placeholder="${need?'Required — write the problem…':'Write the problem… (Enter to save)'}" oninput="qdTyping('${sid}',this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();qdCommit('${jq(it.key)}')}">${esc(v.issue||'')}</textarea></div>`:''}${by}</div>`;
 }
 function qdRefresh(key){const el=document.querySelector('.qd-card[data-k="'+key+'"]'),it=qdMap[key];if(!el||!it)return;const tmp=document.createElement('div');tmp.innerHTML=qdCardHtml(it);el.replaceWith(tmp.firstElementChild);qdUpdSaveAll();}
 function qdMark(id){
