@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>METI Productivity</title>
-<meta name="app-version" content="31.1"/>
+<meta name="app-version" content="31.2"/>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://docs.google.com https://script.google.com https://*.googleusercontent.com https://sheets.googleapis.com; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'"/>
 <meta name="referrer" content="no-referrer"/>
 <script id="lite-guard">
@@ -6613,14 +6613,16 @@ function qdShot(btn){
   return Promise.resolve(p).then(back,back);
 }
 function qdAnalystsHtml(){
-  const ents=qdEntries('date,analyst').filter(e=>qdInR(e.day2)),per={},days={};
-  ents.forEach(e=>{const a=e.analyst;per[a]=per[a]||{FP:0,QA:0,issues:0,total:0};per[a][e.side]++;per[a].total++;if(e.issue)per[a].issues++;(days[e.day2]=days[e.day2]||{})[a]=(days[e.day2][a]||0)+1;});
+  const ents=qdEntries('date,analyst').filter(e=>qdInR(e.day2)),per={},days={},tasks=new Map();
+  /* one task = 1, even when both FP and QA were rated; its day is the latest of the two */
+  ents.forEach(e=>{const k=e.analyst+'|'+e.it.key,t=tasks.get(k)||{a:e.analyst,day:'',issue:false};if(e.day2>t.day)t.day=e.day2;if(e.issue)t.issue=true;tasks.set(k,t);});
+  tasks.forEach(t=>{per[t.a]=per[t.a]||{issues:0,total:0};per[t.a].total++;if(t.issue)per[t.a].issues++;(days[t.day]=days[t.day]||{})[t.a]=(days[t.day][t.a]||0)+1;});
   const an=Object.keys(per).sort();
-  const body=`<div class="an-bar">${qdRange()}</div><div class="sec" style="margin:0 0 12px"><div class="sec-hd"><div class="sec-t">👥 Total per analyst</div><div class="sec-m">FP and QA are counted separately</div></div><div class="tbl-w"><table class="an-t"><tr><th>Analyst</th><th class="c">FP</th><th class="c">QA</th><th class="c">Issues</th><th class="c">Total</th></tr>`+
-    an.map(a=>`<tr><td>${esc(a)}</td><td class="c">${per[a].FP}</td><td class="c">${per[a].QA}</td><td class="c">${per[a].issues}</td><td class="c"><b>${per[a].total}</b></td></tr>`).join('')+(an.length?'':'<tr><td colspan="5" style="text-align:center;color:var(--muted)">No analyzed tasks</td></tr>')+
+  const body=`<div class="an-bar">${qdRange()}</div><div class="sec" style="margin:0 0 12px"><div class="sec-hd"><div class="sec-t">👥 Total per analyst</div><div class="sec-m">each task is counted once (FP + QA together)</div></div><div class="tbl-w"><table class="an-t"><tr><th>Analyst</th><th class="c">Tasks with issues</th><th class="c">Tasks</th></tr>`+
+    an.map(a=>`<tr><td>${esc(a)}</td><td class="c">${per[a].issues}</td><td class="c"><b>${per[a].total}</b></td></tr>`).join('')+(an.length?'':'<tr><td colspan="3" style="text-align:center;color:var(--muted)">No analyzed tasks</td></tr>')+
     `</table></div></div><div class="sec"><div class="sec-hd"><div class="sec-t">📅 Per day</div></div><div class="tbl-w"><table class="an-t"><tr><th>Date</th>${an.map(a=>`<th class="c">${esc(a)}</th>`).join('')}<th class="c">Total</th></tr>`+
     Object.keys(days).sort().reverse().map(d=>`<tr><td>${d}</td>${an.map(a=>`<td class="c">${days[d][a]||0}</td>`).join('')}<td class="c"><b>${Object.values(days[d]).reduce((s,x)=>s+x,0)}</b></td></tr>`).join('')+'</table></div></div>';
-  return {body,meta:ents.length+' analyzed'};
+  return {body,meta:tasks.size+' analyzed'};
 }
 function qdIssuesHtml(){
   const base=qdEntries('date,qc,analyst').filter(e=>e.issue&&qdInR(e.day));
@@ -6714,7 +6716,6 @@ function renderQD(mc){
     const an=Object.keys(analysts).sort();
     const hasF=qdF.from||qdF.to||qdF.q||qdF.status||qdF.shift||qdF.mine||qdQActive()||qdF.vendor||qdF.lab.size||qdF.qc.size||qdF.type.size||qdF.pass.size||qdF.analyst.size;
     body=`<div class="an-bar">${qdRange()}${qdDD('lab','👤 Labeler',qdCountX('lab'))}${qdDD('qc','🏷 QTC',qdCountX('qc'))}${qdDD('type','Type',qdCountX('type'))}${qdDD('pass','✅ Pass',qdCountX('pass'))}${qdDD('shift','🕒 Shift',qdCountX('shift'),true)}${qdDD('status','Status',['Not analyzed','Analyzed','Has issue'].map(v=>({v})),true)}${qdDD('vendor','🏢 Vendor',qdVendorOpts(),true)}${qdQual()}${qdDD('sort','↕ Sort',Object.keys(QD_SORT).map(v=>({v})),true)}${qdDD('analyst','🧑‍💻 Analyst',qdCountX('analyst'))}<input placeholder="Task id / name…" value="${esc(qdF.q)}" onchange="qdSet('q',this.value)"><button class="preset${qdF.mine?' on':''}" onclick="qdF.mine=!qdF.mine;qdDone()">👤 My tasks</button>${hasF?'<button class="preset" onclick="qdClearAll()">✕ Clear all</button>':''}<button id="qdSaveAll" class="an-saveall" title="Save all" type="button" disabled onclick="qdSaveAll()">💾 Save all</button></div>`
-     +(an.length?`<div class="an-note">Analysts: ${an.map(a=>esc(a)+' <b>'+cnt[a]+'</b>').join(' · ')} <span style="opacity:.7">(FP + QA ratings)</span></div>`:'')
      +shown.map(qdCardHtml).join('')+(shown.length?'':'<div class="an-note">No tasks match the filters</div>')
      +(all.length>qdLimit?`<button class="an-more" type="button" onclick="qdMore()">Load more (${all.length-qdLimit} left)</button>`:'');
   }
