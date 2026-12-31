@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>METI Productivity</title>
-<meta name="app-version" content="31.2"/>
+<meta name="app-version" content="31.3"/>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://docs.google.com https://script.google.com https://*.googleusercontent.com https://sheets.googleapis.com; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'"/>
 <meta name="referrer" content="no-referrer"/>
 <script id="lite-guard">
@@ -5731,7 +5731,7 @@ function anUpdBanner(){
   }catch(_){}
 }
 function anIsMine(id){const l=anLog[id];if(!l)return false;return anNorm(l.analyst)===anNorm(anMyName())||!!anMineIds()[id];}
-function anLocked(id){const m=/^QD-(?:FP|QA)-(\d+)$/.exec(id),ids=m?['QD-FP-'+m[1],'QD-QA-'+m[1]]:[id];if(anIsSV())return false;const own=anLog[id];return !!(own&&own.analyst)||ids.some(i=>{const l=anLog[i];return !!(l&&l.analyst&&l.analyst!==anMyName());});}   // saved = only SV/QM/TM can edit; QD: one analyst per task (FP + QA)
+function anLocked(id){const m=/^QD-(?:FP|QA)-(\d+)$/.exec(id),ids=m?['QD-FP-'+m[1],'QD-QA-'+m[1]]:[id];if(anIsSV())return false;if(m&&qdClaimedByOther(m[1]))return true;const own=anLog[id];return !!(own&&own.analyst)||ids.some(i=>{const l=anLog[i];return !!(l&&l.analyst&&l.analyst!==anMyName());});}   // saved = only SV/QM/TM can edit; QD: one analyst per task (FP + QA)
    // a rating belongs to who made it (SV can edit any)
 const RATE_W={Excellent:1,Good:.75,Average:.5,Poor:.25};                               // Score = Σ(rating×weight) ÷ tasks
 const RATES=['Excellent','Good','Average','Poor'];
@@ -6291,7 +6291,7 @@ function renderAnalysis(mc){
 
 /* ===== Analysis > Quality dashboard section (FP + QA rated separately; data from the "Analysis From QualityDashboard" sheet, tab Export) ===== */
 const QD_SHEET_ID='1B_zWCwwaT8Lr8VuEPElmLshjLq5xZXDWcPfOxVIsH2Q',QD_SHEET_NAME='Export',QD_LOG_SHEET='Analysis Log';
-const QD_API_URL='https://script.google.com/macros/s/AKfycby6oy3BpiS6Yw7q2qpGpXGjXBF0pbsuS1UGeLEYU6cFXb7svI_pFcnh5Yjt_ddC6e67/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
+const QD_API_URL='https://script.google.com/macros/s/AKfycbzJUQNEdmcELBn2_-SD-oZ6fJrJ3l2uL_ZSlfvqUOjNO7sKU1Q8auCQH_f-yGeyGjqS/exec';   /* PASTE the /exec URL of qd_analysis_script.gs here. Quality ratings are saved ONLY to the "Analysis Log" tab of the Quality sheet through it. */
 let qdLog={};
 let anSec=(()=>{try{return localStorage.getItem('an_sec')==='qd'?'qd':'db';}catch(_){return 'db';}})();
 let qdRows=[],qdMap={},qdLoaded=false,qdLoading=false,qdErr='',qdT=0,qdLimit=30,qdF={from:'',to:'',q:'',status:'',shift:'',mine:false,chart:'',acc:{art:0,attr:0,tva:0,acc:0},sort:'',vendor:'',lab:new Set(),qc:new Set(),type:new Set(),pass:new Set(),analyst:new Set()},qdOpen='',qdDirty=false;
@@ -6469,8 +6469,8 @@ function qdMeta(it){const ts=[it.fp,it.qa].map(id=>id?anById(id):null).filter(Bo
   return it._m={lab:u(ts.map(t=>t.lab).concat(ar.map(x=>x.lab))),qc:u(ts.map(t=>t.qc).concat(tm.map(x=>qdNoSfx(x.qtc)))),type:u(ts.map(t=>t.type)),pass:u(ts.map(t=>t.pass)),shift:u(ts.map(t=>t.shift).concat(tm.map(x=>({m:'M',n:'N',on:'ON'})[qdShCode(x.shift)])))};}
 function qdVals(it,k){const m=it._m||qdMeta(it);if(k==='analyst')return [...new Set(['FP','QA'].map(s=>anLog[qdSid(s,it.key)]).filter(x=>x&&x.analyst).map(x=>x.analyst))];return m[k]||[];}
 function qdMatch(it,skip){
-  const f=qdF,m=it._m||qdMeta(it),d=extractDate(it.aDate)||'';
-  if(!qdSk(skip,'date')){if(f.from&&d<f.from)return false;if(f.to&&d>f.to)return false;}
+  const f=qdF,m=it._m||qdMeta(it),d=extractDate(it.eDate)||'';   // Tasks date filter = Expected Date
+  if(!qdSk(skip,'date')){if((f.from||f.to)&&!d)return false;if(f.from&&d<f.from)return false;if(f.to&&d>f.to)return false;}
   for(const k of ['lab','qc','type','pass','analyst']){if(qdSk(skip,k)||!f[k].size)continue;if(!qdVals(it,k).some(v=>f[k].has(v)))return false;}
   if(f.shift&&!qdSk(skip,'shift')&&m.shift.indexOf(f.shift)<0)return false;
   if(f.vendor&&!qdSk(skip,'vendor')){const vf=it.aEmail==='Another Vendor',vq=it.eEmail==='Another Vendor',o=f.vendor;
@@ -6497,7 +6497,7 @@ function qdQClear(){QD_QM.forEach(m=>{qdF.acc[m[0]]=0;});qdDone();}
 const QD_SORT={'Oldest first':['date',1],'Total acc: lowest first':['acc',1],'Total acc: highest first':['acc',-1],'Attribute: lowest first':['attr',1],'TVA F1: lowest first':['tva',1],'Artifacts: lowest first':['art',1]};
 function qdPct(v){const n=qNum(v);return n===null?null:(n<=1?n*100:n);}
 function qdFiltered(){
-  const dt=x=>extractDate(x.aDate)||'',byDate=(a,b)=>dt(b).localeCompare(dt(a));
+  const dt=x=>extractDate(x.eDate)||'',byDate=(a,b)=>dt(b).localeCompare(dt(a));
   const out=qdRows.filter(it=>{if(!qdMatch(it,''))return false;for(const m of QD_QM){const th=qdF.acc[m[0]];if(th>0){const p=qdPct(it[m[0]]);if(p===null||p>=th)return false;}}return true;});
   const S=QD_SORT[qdF.sort];
   if(!S)return out.sort(byDate);
@@ -6553,10 +6553,52 @@ function qdBtnState(key){
   if(s.some(i=>anLog[i]))return{t:'✓ Saved',c:'ok'+(s.some(i=>anPending[i])?' syncing':''),d:true};
   return{t:'💾 Save both',c:'',d:true};
 }
+/* ---- "working on it": opening the task link (or rating) marks the task with your name until it is rated or the time runs out ---- */
+var qdClaims={};
+function qdClaimOf(key){const c=qdClaims[key];return c&&c.exp>Date.now()&&!['FP','QA'].some(s=>anLog[qdSid(s,key)])?c:null;}
+function qdClaimedByOther(key){const c=qdClaimOf(key);return !!c&&c.by!==anMyName();}
+function qdClaimBadge(key){const c=qdClaimOf(key);if(!c)return '';const me=c.by===anMyName();return `<span class="qd-vd qd-claim">${me?'🟢':'🔒'} ${esc(me?'You are':c.by+' is')} working on it · ${Math.ceil((c.exp-Date.now())/60000)}m</span>`;}
+function qdClaimApply(claims){
+  const n={};Object.keys(claims).forEach(k=>{n[k]={by:claims[k].by,exp:Date.now()+claims[k].left};});
+  qdClaims=n;qdClaimPaint();
+}
+/* redraw only the cards whose mark changed, and never the one being typed in */
+function qdClaimPaint(){
+  document.querySelectorAll('.qd-card').forEach(card=>{
+    const key=card.dataset.k,el=card.querySelector('.qd-claim');
+    const tmp=document.createElement('div');tmp.innerHTML=qdClaimBadge(key);
+    if((el?el.textContent:'')!==tmp.textContent&&!card.contains(document.activeElement&&document.activeElement.closest('textarea')))qdRefresh(key);
+  });
+}
+async function qdClaimCall(body){
+  const r=await anFetch(QD_API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},cache:'no-store',body:JSON.stringify(Object.assign({token:getAuthToken()},body))},20000);
+  return r.json();
+}
+async function qdClaim(key){
+  if(!anAllowed()||['FP','QA'].some(s=>anLog[qdSid(s,key)]))return;
+  const c=qdClaimOf(key),me=anMyName();
+  if(c&&c.by!==me){showToast('🔒 '+c.by+' is working on this task');return;}
+  if(c&&c.exp-Date.now()>29*60000)return;   // just marked
+  qdClaims[key]={by:me,exp:Date.now()+30*60000};setTimeout(qdClaimPaint,0);
+  try{
+    const j=await qdClaimCall({action:'claim',key:key,name:me});
+    if(!j.claims)throw new Error(j.error||'claim failed');
+    qdClaimApply(j.claims);
+    if(!j.ok&&j.claims[key])showToast('🔒 '+j.claims[key].by+' is working on this task');
+  }catch(e){console.warn('Claim failed:',e&&e.message);delete qdClaims[key];qdClaimPaint();showToast('⚠️ Could not mark the task as yours');}
+}
+let _qdClaimBusy=false;
+async function qdClaimsPoll(){
+  if(_qdClaimBusy||activeLoc!=='__analysis__'||anSec!=='qd'||document.hidden||!qdLoaded||!QD_API_URL)return;
+  _qdClaimBusy=true;
+  try{const j=await qdClaimCall({action:'claims'});if(j.ok)qdClaimApply(j.claims);}catch(_){}
+  _qdClaimBusy=false;
+}
+setInterval(qdClaimsPoll,10000);
 function qdVendorBadge(it){const f=it.aEmail==='Another Vendor',q=it.eEmail==='Another Vendor';if(!f&&!q)return '';return `<span class="qd-vd" title="Done by another vendor">🏢 Another Vendor · ${f&&q?'FP + QA':f?'FP':'QA'}</span>`;}
 function qdCardHtml(it){
   const b=qdBtnState(it.key),url=safeUrl(it.url),n=qNum,f=x=>isNaN(n(x))?esc(x||'—'):qFmt(n(x)),ch=(c,l,x)=>`<span class="qd-m-${c}">${l} <b>${x}</b></span>`,open=qdDet.has(it.key);
-  return `<div class="qd-card" data-k="${esc(it.key)}"><div class="qd-hd">${url?`<a class="qd-idl" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Open task ${esc(it.fp)}">🔗 Task Link</a>`:`<b class="qd-idl">${esc(it.fp)}</b>`}<span class="qd-d">${esc(extractDate(it.aDate)||it.aDate||'')}</span>${qdVendorBadge(it)}<div class="qd-ch">${ch('art','Art',f(it.art))}${ch('attr','Attr',f(it.attr))}${ch('tva','TVA',f(it.tva))}${ch('acc','Acc',f(it.acc))}</div></div>${qdSide(it,'FP')}${qdSide(it,'QA')}<div class="qd-ft"><button class="qd-tg${open?' open':''}" type="button" onclick="qdToggleDet('${jq(it.key)}',this)">▾ Details</button><span class="qd-fb"><button class="an-copy" type="button" onclick="qdCopy('${jq(it.key)}',this)">📋 Copy</button><button class="an-save ${b.c}" type="button"${b.d?' disabled':''} onclick="qdCommit('${jq(it.key)}')">${b.t}</button></span></div>${open?qdDetHtml(it):''}</div>`;
+  return `<div class="qd-card" data-k="${esc(it.key)}"><div class="qd-hd">${url?`<a class="qd-idl" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Open task ${esc(it.fp)}" onclick="qdClaim('${jq(it.key)}')" onauxclick="if(event.button===1)qdClaim('${jq(it.key)}')">🔗 Task Link</a>`:`<b class="qd-idl">${esc(it.fp)}</b>`}<span class="qd-d" title="Expected Date">${esc(extractDate(it.eDate)||it.eDate||'—')}</span>${qdVendorBadge(it)}${qdClaimBadge(it.key)}<div class="qd-ch">${ch('art','Art',f(it.art))}${ch('attr','Attr',f(it.attr))}${ch('tva','TVA',f(it.tva))}${ch('acc','Acc',f(it.acc))}</div></div>${qdSide(it,'FP')}${qdSide(it,'QA')}<div class="qd-ft"><button class="qd-tg${open?' open':''}" type="button" onclick="qdToggleDet('${jq(it.key)}',this)">▾ Details</button><span class="qd-fb"><button class="an-copy" type="button" onclick="qdCopy('${jq(it.key)}',this)">📋 Copy</button><button class="an-save ${b.c}" type="button"${b.d?' disabled':''} onclick="qdCommit('${jq(it.key)}')">${b.t}</button></span></div>${open?qdDetHtml(it):''}</div>`;
 }
 let qdView='tasks',qdGroup='QC',qdDet=new Set();
 const qdSk=(s,k)=>(','+s+',').indexOf(','+k+',')>=0;
@@ -6664,6 +6706,7 @@ function qdTyping(sid,val){anDraftSet(sid,{issue:val});qdMark(sid);}
 function qdRate(sid,f,k){
   if(!anAllowed()||anLocked(sid))return;
   anWarm();
+  qdClaim(sid.slice(6));
   const was=anCur(sid)[f];
   anDraftSet(sid,{[f]:was===k?'':k});
   if(!anIssueOn(anCur(sid))&&String(anCur(sid).issue||'').trim())anDraftSet(sid,{issue:''});
@@ -6720,7 +6763,9 @@ function renderQD(mc){
      +(all.length>qdLimit?`<button class="an-more" type="button" onclick="qdMore()">Load more (${all.length-qdLimit} left)</button>`:'');
   }
   wrap(meta,qdTabs()+note+body);window.scrollTo(0,_wy);
+  if(!_qdClaimSeen){_qdClaimSeen=true;qdClaimsPoll();}
 }
+let _qdClaimSeen=false;
 setInterval(()=>{if(activeLoc!=='__analysis__'||anSec!=='qd'||document.hidden||!qdLoaded||qdLoading||anFlushing)return;if(Object.keys(anDraft).some(anIsDirty))return;const s0=anSig();qdLoadLog(()=>{if(activeLoc==='__analysis__'&&anSec==='qd'&&anSig()!==s0&&!Object.keys(anDraft).some(anIsDirty))renderQD(document.getElementById('mainContent'));});},30000);
 setInterval(()=>{if(activeLoc!=='__analysis__'||anSec!=='qd'||document.hidden||!qdLoaded)return;if(Object.keys(anDraft).some(anIsDirty))return;qdLoad(true,()=>{if(activeLoc==='__analysis__'&&anSec==='qd'&&!Object.keys(anDraft).some(anIsDirty))renderQD(document.getElementById('mainContent'));});},300000);
 </script>
